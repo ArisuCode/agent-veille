@@ -259,3 +259,189 @@ Réponds UNIQUEMENT avec un objet JSON valide (aucun texte avant ou après) resp
     "[https://exemple.com](https://exemple.com)"
   ]
 }}
+```
+
+CONTRAINTES STRICTES POUR `message` (HTML Telegram) :
+- Utilise UNIQUEMENT les balises HTML supportées par Telegram : `<b>`, `<i>`, `<u>`, `<s>`, `<a href="...">`, `<code>`, `<pre>`, `<blockquote>`.
+- N'utilise JAMAIS `<p>`, `<br>`, `<ul>`, `<li>`, `<h1>` ou de syntaxe Markdown (`**`, `##`, `[texte](url)`). Utilise des sauts de ligne `\\n` et des puces `•`.
+- Échappe `&` en `&amp;` dans le texte normal et évite `<` ou `>` hors balises HTML valides.
+- Inclus toujours les liens cliquables `<a href="...">...</a>` exacts issus de <resultats_web>.
+- Garde le message concis (moins de 3500 caractères).
+- Dans `nouveaux_items`, liste l'URL exacte (issue de <resultats_web>) de chaque nouveauté incluse dans `message`.
+"""
+
+
+def est_erreur_quota_ou_indispo(exc: Exception) -> bool:
+    code = getattr(exc, "code", None)
+    if code in (429, 503):
+        return True
+    texte = str(exc).lower()
+    return (
+        "429" in texte
+        or "503" in texte
+        or "resource_exhausted" in texte
+        or "unavailable" in texte
+        or "overloaded" in texte
+    )
+
+
+def appeler_gemini_avec_secours(client: genai.Client, prompt: str) -> str:
+    derniere_erreur: Exception | None = None
+
+    for modele in MODELS_FALLBACK:
+        try:
+            response = client.models.generate_content(
+                model=modele,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.2,
+                ),
+            )
+            if not response.text:
+                raise RuntimeError(f"Réponse vide reçue du modèle {modele}.")
+            print(f"Analyse effectuée avec le modèle : {modele}")
+            return response.text
+        except Exception as exc:
+            if est_erreur_quota_ou_indispo(exc):
+                print(
+                    f"Avertissement : {modele} indisponible ou saturé (429/503), passage au modèle suivant ({exc})",
+                    file=sys.stderr,
+                )
+                derniere_erreur = exc
+                continue
+            raise
+
+    raise RuntimeError(
+        f"Tous les modèles Gemini ont échoué (429/503) : {derniere_erreur}"
+    ) from derniere_erreur
+
+
+def extraire_json(texte: str) -> dict[str, Any]:
+    contenu = texte.strip()
+
+    bloc = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", contenu, flags=re.DOTALL)
+    if bloc:
+        candidat = bloc.group(1)
+    else:
+        debut = contenu.find("{")
+        fin = contenu.rfind("}")
+        if debut == -1 or fin == -1 or fin <= debut:
+            raise ValueError(f"Aucun objet JSON trouvé dans la réponse du modèle :\n{contenu[:500]}")
+        candidat = contenu[debut : fin + 1]
+
+    try:
+        resultat = json.loads(candidat)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON mal formé renvoyé par le modèle : {exc}\nExtrait : {candidat[:500]}") from exc
+
+    if not isinstance(resultat, dict):
+        raise ValueError("La réponse JSON du modèle doit être un objet.")
+
+    envoyer = resultat.get("envoyer")
+    message = resultat.get("message", "")
+    nouveaux_items = resultat.get("nouveaux_items", [])
+
+    if not isinstance(envoyer, bool):
+        raise ValueError(f"Champ 'envoyer' invalide (booléen attendu) : {envoyer!r}")
+    if not isinstance(message, str):
+        raise ValueError(f"Champ 'message' invalide (chaîne attendue) : {message!r}")
+    if not isinstance(nouveaux_items, list):
+        raise ValueError(f"Champ 'nouveaux_items' invalide (liste attendue) : {nouveaux_items!r}")
+
+    return {
+        "envoyer": envoyer,
+        "message": message.strip(),
+        "nouveaux_items": [str(item).strip() for item in nouveaux_items if str(item).strip()],
+    }
+
+
+def decouper_message(message: str, limite: int = TELEGRAM_MAX_LEN) -> list[str]:
+    if len(message) <= limite:
+        return [message]
+
+    morceaux: list[str] = []
+    courant = ""
+    for ligne in message.splitlines(keepends=True):
+        if len(courant) + len(ligne) <= limite:
+            courant += ligne
+        else:
+            if courant:
+                morceaux.append(courant.rstrip())
+            if len(ligne) > limite:
+                for i in range(0, len(ligne), limite):
+                    morceaux.append(ligne[i : i + limite])
+                courant = ""
+            else:
+                courant = ligne
+    if courant:
+        morceaux.append(courant.rstrip())
+    return morceaux
+
+
+def envoyer_telegram(message: str) -> None:
+    token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+
+    if not token or not chat_id:
+        raise EnvironmentError(
+            "Les variables d'environnement TELEGRAM_TOKEN et TELEGRAM_CHAT_ID sont requises."
+        )
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    for morceau in decouper_message(message):
+        payload = {
+            "chat_id": chat_id,
+            "text": morceau,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        resp = requests.post(url, json=payload, timeout=30)
+        if resp.status_code == 400 and "can't parse entities" in resp.text.lower():
+            print(
+                "Avertissement : HTML Telegram invalide, nouvel envoi en texte brut.",
+                file=sys.stderr,
+            )
+            payload.pop("parse_mode", None)
+            resp = requests.post(url, json=payload, timeout=30)
+
+        if not resp.ok:
+            raise RuntimeError(
+                f"Erreur API Telegram ({resp.status_code}) : {resp.text}"
+            )
+
+
+def main() -> None:
+    if not os.environ.get("GEMINI_API_KEY", "").strip():
+        raise EnvironmentError("La variable d'environnement GEMINI_API_KEY est requise.")
+
+    profil = charger_profil()
+    historique = charger_historique()
+    resultats_web = rechercher_web(historique)
+
+    if not resultats_web:
+        print("Rien de nouveau (aucun résultat brut non vu).")
+        envoyer_telegram(MESSAGE_RIEN_DE_NOUVEAU)
+        return
+
+    prompt = construire_prompt(profil, historique, resultats_web)
+
+    client = genai.Client()
+    reponse_texte = appeler_gemini_avec_secours(client, prompt)
+    resultat = extraire_json(reponse_texte)
+
+    if not resultat["envoyer"] or not resultat["message"]:
+        print("Rien de nouveau (filtré par Gemini).")
+        envoyer_telegram(MESSAGE_RIEN_DE_NOUVEAU)
+        return
+
+    envoyer_telegram(resultat["message"])
+    print(f"Notification Telegram envoyée ({len(resultat['nouveaux_items'])} nouvel(aux) item(s)).")
+
+    if resultat["nouveaux_items"]:
+        historique.extend(resultat["nouveaux_items"])
+        sauvegarder_historique(historique)
+        print("historique.json mis à jour.")
+
+
+if __name__ == "__main__":
+    main()
