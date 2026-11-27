@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent de veille autonome utilisant ddgs + Gemini (gemini-4-hydrogen) et Telegram."""
+"""Agent de veille autonome utilisant ddgs + flux RSS + Gemini (avec fallback) et Telegram."""
 
 from __future__ import annotations
 
@@ -20,39 +20,51 @@ from google.genai import types
 BASE_DIR = Path(__file__).resolve().parent
 PROFIL_PATH = BASE_DIR / "profil.md"
 HISTORIQUE_PATH = BASE_DIR / "historique.json"
-MODEL_NAME = "gemini-4-hydrogen"
+MODELS_FALLBACK: list[str] = [
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-3.8-flash",
+    "gemini-2.5-flash",
+]
 MAX_HISTORIQUE = 200
 TELEGRAM_MAX_LEN = 4096
 
-RECHERCHES: list[dict[str, str]] = [
-    {
-        "categorie": "Admissions Campus France Master IA 2027",
-        "query": "Campus France Master IA 2027",
-    },
-    {
-        "categorie": "Bourses France étudiant étranger",
-        "query": "bourse Eiffel France étudiant étranger",
-    },
-    {
-        "categorie": "Stages IA Reinforcement Learning",
-        "query": "stage intelligence artificielle reinforcement learning",
-    },
-    {
-        "categorie": "Outils open-source PyTorch Gymnasium RL",
-        "query": "PyTorch Gymnasium reinforcement learning release",
-    },
+RECHERCHES: list[str] = [
+    "Campus France Mali calendrier 2027",
+    "bourse master intelligence artificielle France AUF",
+    "PettingZoo Stable-Baselines3 release",
+    "Anthropic Claude release",
+    "OpenRouter free model API",
+    "GitHub Student Developer Pack new offer",
+    "MaliBots robotique",
+    "Brawl Stars Championship schedule",
 ]
 
 FLUX_RSS: list[dict[str, Any]] = [
     {
         "categorie": "Hugging Face Blog",
         "url": "https://huggingface.co/blog/feed.xml",
-        "limite": 5,
+        "limite": 4,
     },
     {
         "categorie": "arXiv cs.AI",
         "url": "https://export.arxiv.org/rss/cs.AI",
-        "limite": 5,
+        "limite": 4,
+    },
+    {
+        "categorie": "OpenAI News",
+        "url": "https://openai.com/news/rss.xml",
+        "limite": 4,
+    },
+    {
+        "categorie": "Google DeepMind Blog",
+        "url": "https://deepmind.google/blog/feed/basic/",
+        "limite": 4,
+    },
+    {
+        "categorie": "TechCrunch AI",
+        "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "limite": 4,
     },
 ]
 
@@ -93,13 +105,27 @@ def nettoyer_texte(texte: str, limite: int = 400) -> str:
 
 
 def texte_enfant(element: ET.Element, noms: tuple[str, ...]) -> str:
+    if noms == ("link",):
+        lien_secours = ""
+        for enfant in element:
+            tag = enfant.tag.split("}")[-1].lower()
+            if tag != "link":
+                continue
+            href = enfant.attrib.get("href", "").strip()
+            rel = enfant.attrib.get("rel", "").strip().lower()
+            if href:
+                if rel in ("", "alternate"):
+                    return href
+                if not lien_secours:
+                    lien_secours = href
+            elif enfant.text and enfant.text.strip():
+                return enfant.text.strip()
+        return lien_secours
+
     for enfant in element:
         tag = enfant.tag.split("}")[-1].lower()
-        if tag in noms:
-            if tag == "link" and enfant.attrib.get("href"):
-                return enfant.attrib["href"].strip()
-            if enfant.text and enfant.text.strip():
-                return enfant.text.strip()
+        if tag in noms and enfant.text and enfant.text.strip():
+            return enfant.text.strip()
     return ""
 
 
@@ -128,10 +154,7 @@ def lire_flux_rss(deja_vus: set[str]) -> list[dict[str, str]]:
             if el.tag.split("}")[-1].lower() in ("item", "entry")
         ]
 
-        ajoutes = 0
-        for entree in entrees:
-            if ajoutes >= flux["limite"]:
-                break
+        for entree in entrees[: flux["limite"]]:
             url = texte_enfant(entree, ("link",))
             titre = nettoyer_texte(texte_enfant(entree, ("title",)), limite=200)
             extrait = nettoyer_texte(
@@ -149,7 +172,6 @@ def lire_flux_rss(deja_vus: set[str]) -> list[dict[str, str]]:
                     "extrait": extrait,
                 }
             )
-            ajoutes += 1
 
     return resultats
 
@@ -159,16 +181,16 @@ def rechercher_web(historique: list[str]) -> list[dict[str, str]]:
     resultats: list[dict[str, str]] = []
 
     with DDGS() as ddgs:
-        for cfg in RECHERCHES:
+        for requete in RECHERCHES:
             try:
                 bruts = ddgs.text(
-                    cfg["query"],
-                    max_results=8,
+                    requete,
+                    max_results=6,
                     backend="duckduckgo",
                 )
             except Exception as exc:
                 print(
-                    f"Avertissement : échec de recherche DDGS ({cfg['categorie']}) : {exc}",
+                    f"Avertissement : échec de recherche DDGS ({requete}) : {exc}",
                     file=sys.stderr,
                 )
                 continue
@@ -182,7 +204,7 @@ def rechercher_web(historique: list[str]) -> list[dict[str, str]]:
                 deja_vus.add(url)
                 resultats.append(
                     {
-                        "categorie": cfg["categorie"],
+                        "categorie": f"DDGS - {requete}",
                         "titre": titre,
                         "url": url,
                         "extrait": extrait,
@@ -215,7 +237,7 @@ Voici les éléments (URLs ou identifiants) DÉJÀ envoyés précédemment (NE J
 {historique_json}
 </historique>
 
-Voici les résultats de recherche web collectés aujourd'hui :
+Voici les résultats de recherche web et flux RSS collectés aujourd'hui :
 <resultats_web>
 {resultats_json}
 </resultats_web>
@@ -224,7 +246,7 @@ TA MISSION :
 1. Analyse UNIQUEMENT les résultats fournis dans <resultats_web>. N'invente jamais d'URL ni d'information absente de ces résultats.
 2. Filtre impitoyablement selon les règles du <profil> : ignore tout article généraliste, contenu ancien, page générique sans annonce concrète, offre senior (3+ ans d'expérience) ou élément déjà couvert dans <historique>.
 3. S'il n'y a aucune nouveauté concrète et pertinente, mets `"envoyer": false`, `"message": ""` et `"nouveaux_items": []`.
-4. S'il y a au moins une nouveauté pertinente, mets `"envoyer": true` et rédige un résumé concis, structuré et directement actionnable dans `"message"`.
+4. S'il y a au moins une nouveauté pertinente, mets `"envoyer": true` et rédige un résumé concis, structuré (par axe si pertinent) et directement actionnable dans `"message"`.
 
 FORMAT DE SORTIE OBLIGATOIRE :
 Réponds UNIQUEMENT avec un objet JSON valide (aucun texte avant ou après) respectant exactement ce schéma :
@@ -246,6 +268,51 @@ CONTRAINTES STRICTES POUR `message` (HTML Telegram) :
 - Garde le message concis (moins de 3500 caractères).
 - Dans `nouveaux_items`, liste l'URL exacte (issue de <resultats_web>) de chaque nouveauté incluse dans `message`.
 """
+
+
+def est_erreur_quota_ou_indispo(exc: Exception) -> bool:
+    code = getattr(exc, "code", None)
+    if code in (429, 503):
+        return True
+    texte = str(exc).lower()
+    return (
+        "429" in texte
+        or "503" in texte
+        or "resource_exhausted" in texte
+        or "unavailable" in texte
+        or "overloaded" in texte
+    )
+
+
+def appeler_gemini_avec_secours(client: genai.Client, prompt: str) -> str:
+    derniere_erreur: Exception | None = None
+
+    for modele in MODELS_FALLBACK:
+        try:
+            response = client.models.generate_content(
+                model=modele,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.2,
+                ),
+            )
+            if not response.text:
+                raise RuntimeError(f"Réponse vide reçue du modèle {modele}.")
+            print(f"Analyse effectuée avec le modèle : {modele}")
+            return response.text
+        except Exception as exc:
+            if est_erreur_quota_ou_indispo(exc):
+                print(
+                    f"Avertissement : {modele} indisponible ou saturé (429/503), passage au modèle suivant ({exc})",
+                    file=sys.stderr,
+                )
+                derniere_erreur = exc
+                continue
+            raise
+
+    raise RuntimeError(
+        f"Tous les modèles Gemini ont échoué (429/503) : {derniere_erreur}"
+    ) from derniere_erreur
 
 
 def extraire_json(texte: str) -> dict[str, Any]:
@@ -357,18 +424,8 @@ def main() -> None:
     prompt = construire_prompt(profil, historique, resultats_web)
 
     client = genai.Client()
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=0.2,
-        ),
-    )
-
-    if not response.text:
-        raise RuntimeError("Réponse vide reçue de l'API Gemini.")
-
-    resultat = extraire_json(response.text)
+    reponse_texte = appeler_gemini_avec_secours(client, prompt)
+    resultat = extraire_json(reponse_texte)
 
     if not resultat["envoyer"] or not resultat["message"]:
         print("Rien de nouveau")
