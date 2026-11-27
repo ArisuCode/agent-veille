@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,10 +23,10 @@ PROFIL_PATH = BASE_DIR / "profil.md"
 HISTORIQUE_PATH = BASE_DIR / "historique.json"
 MODELS_FALLBACK: list[str] = [
     "gemini-4-hydrogen",
-    "gemini-4-neon",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
 ]
+MAX_TENTATIVES_GEMINI = 3
+DELAI_REESSAI_SECONDES = 15
 MAX_HISTORIQUE = 200
 TELEGRAM_MAX_LEN = 4096
 MESSAGE_RIEN_DE_NOUVEAU = "🤖 <b>Veille terminée</b> — Rien de nouveau pour le moment."
@@ -182,12 +183,13 @@ def rechercher_web(historique: list[str]) -> list[dict[str, str]]:
     resultats: list[dict[str, str]] = []
 
     with DDGS() as ddgs:
-        for requete in RECHERCHES:
+        for i, requete in enumerate(RECHERCHES):
+            if i > 0:
+                time.sleep(1.5)
             try:
                 bruts = ddgs.text(
                     requete,
                     max_results=6,
-                    backend="duckduckgo",
                 )
             except Exception as exc:
                 print(
@@ -271,14 +273,16 @@ CONTRAINTES STRICTES POUR `message` (HTML Telegram) :
 """
 
 
-def est_erreur_quota_ou_indispo(exc: Exception) -> bool:
+def est_erreur_recuperable(exc: Exception) -> bool:
     code = getattr(exc, "code", None)
-    if code in (429, 503):
+    if code in (404, 429, 503):
         return True
     texte = str(exc).lower()
     return (
-        "429" in texte
+        "404" in texte
+        or "429" in texte
         or "503" in texte
+        or "not_found" in texte
         or "resource_exhausted" in texte
         or "unavailable" in texte
         or "overloaded" in texte
@@ -288,31 +292,39 @@ def est_erreur_quota_ou_indispo(exc: Exception) -> bool:
 def appeler_gemini_avec_secours(client: genai.Client, prompt: str) -> str:
     derniere_erreur: Exception | None = None
 
-    for modele in MODELS_FALLBACK:
-        try:
-            response = client.models.generate_content(
-                model=modele,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.2,
-                ),
-            )
-            if not response.text:
-                raise RuntimeError(f"Réponse vide reçue du modèle {modele}.")
-            print(f"Analyse effectuée avec le modèle : {modele}")
-            return response.text
-        except Exception as exc:
-            if est_erreur_quota_ou_indispo(exc):
-                print(
-                    f"Avertissement : {modele} indisponible ou saturé (429/503), passage au modèle suivant ({exc})",
-                    file=sys.stderr,
+    for tentative in range(1, MAX_TENTATIVES_GEMINI + 1):
+        for modele in MODELS_FALLBACK:
+            try:
+                response = client.models.generate_content(
+                    model=modele,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        temperature=0.2,
+                    ),
                 )
-                derniere_erreur = exc
-                continue
-            raise
+                if not response.text:
+                    raise RuntimeError(f"Réponse vide reçue du modèle {modele}.")
+                print(f"Analyse effectuée avec le modèle : {modele} (tentative {tentative})")
+                return response.text
+            except Exception as exc:
+                if est_erreur_recuperable(exc):
+                    print(
+                        f"Avertissement : {modele} indisponible (tentative {tentative}/{MAX_TENTATIVES_GEMINI}) : {exc}",
+                        file=sys.stderr,
+                    )
+                    derniere_erreur = exc
+                    continue
+                raise
+
+        if tentative < MAX_TENTATIVES_GEMINI:
+            print(
+                f"Tous les modèles sont saturés, nouvelle tentative dans {DELAI_REESSAI_SECONDES}s...",
+                file=sys.stderr,
+            )
+            time.sleep(DELAI_REESSAI_SECONDES)
 
     raise RuntimeError(
-        f"Tous les modèles Gemini ont échoué (429/503) : {derniere_erreur}"
+        f"Tous les modèles Gemini ont échoué après {MAX_TENTATIVES_GEMINI} tentatives : {derniere_erreur}"
     ) from derniere_erreur
 
 
