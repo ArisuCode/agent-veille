@@ -1,0 +1,22 @@
+# Environnement et secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+
+# Fichiers temporaires et système
+*.tmp
+*.bak
+*.swp
+*.swo
+*.log
+*~
+.DS_Store
+Thumbs.db
