@@ -2,7 +2,7 @@ name: Agent de veille autonome
 
 on:
   schedule:
-    - cron: '0 */3 * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 permissions:
