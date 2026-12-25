@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Agent de veille autonome utilisant ddgs + flux RSS + Gemini (avec fallback) et Telegram."""
+"""Agent de veille autonome hybride (RSS filtrés < 24h + Gemini Google Search Grounding) et Telegram."""
 
 from __future__ import annotations
 
+import argparse
+import html
 import json
 import os
 import re
 import sys
-import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 import requests
 from ddgs import DDGS
@@ -21,54 +25,220 @@ from google.genai import types
 BASE_DIR = Path(__file__).resolve().parent
 PROFIL_PATH = BASE_DIR / "profil.md"
 HISTORIQUE_PATH = BASE_DIR / "historique.json"
-MODELS_FALLBACK: list[str] = [
-    "gemini-4-hydrogen",
-    "gemini-3.8-flash",
-]
-MAX_TENTATIVES_GEMINI = 3
-DELAI_REESSAI_SECONDES = 15
-MAX_HISTORIQUE = 200
-TELEGRAM_MAX_LEN = 4096
-MESSAGE_RIEN_DE_NOUVEAU = "🤖 <b>Veille terminée</b> — Rien de nouveau pour le moment."
 
-RECHERCHES: list[str] = [
-    "Campus France Mali calendrier 2027",
-    "bourse master intelligence artificielle France AUF",
-    "PettingZoo Stable-Baselines3 release",
-    "Anthropic Claude release",
-    "OpenRouter free model API",
-    "GitHub Student Developer Pack new offer",
-    "MaliBots robotique",
-    "Brawl Stars Championship schedule",
+MODELS_FALLBACK: list[str] = [
+    "gemini-4-helium",
+    "gemini-4-hydrogen",
+    "gemini-helium",
 ]
+MAX_HISTORIQUE = 250
+JOURS_MEMOIRE_SEMANTIQUE = 7
+TELEGRAM_MAX_LEN = 4096
+MESSAGE_RAS = "📡 <b>RAS</b> — Radar calme, rien de neuf à l'horizon."
+
+USER_AGENT = "agent-veille/2.0 (+https://github.com)"
+PARAMS_TRACKING = {
+    "ref",
+    "ref_src",
+    "ref_url",
+    "fbclid",
+    "gclid",
+    "igshid",
+    "mc_cid",
+    "mc_eid",
+    "si",
+}
+PARAMS_TRACKING_X = {"s", "t"}
+
+MOTS_CLES_ARXIV = (
+    "reinforcement learning",
+    "multi-agent",
+    "marl",
+    "llm",
+    "coding agent",
+    "autonomous agent",
+    "world model",
+    "tool use",
+    "reasoning",
+    "ppo",
+    "grpo",
+    "rlhf",
+    "rlvr",
+    "policy optimization",
+    "gemini",
+    "pettingzoo",
+    "gymnasium",
+)
 
 FLUX_RSS: list[dict[str, Any]] = [
     {
-        "categorie": "Hugging Face Blog",
-        "url": "https://huggingface.co/blog/feed.xml",
-        "limite": 4,
-    },
-    {
-        "categorie": "arXiv cs.AI",
-        "url": "https://export.arxiv.org/rss/cs.AI",
-        "limite": 4,
-    },
-    {
-        "categorie": "OpenAI News",
-        "url": "https://openai.com/news/rss.xml",
-        "limite": 4,
+        "categorie": "Google AI Blog",
+        "url": "https://blog.google/technology/ai/rss/",
+        "limite": 6,
+        "fenetre_heures": 24,
     },
     {
         "categorie": "Google DeepMind Blog",
         "url": "https://deepmind.google/blog/feed/basic/",
-        "limite": 4,
+        "limite": 5,
+        "fenetre_heures": 24,
     },
     {
-        "categorie": "TechCrunch AI",
-        "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
-        "limite": 4,
+        "categorie": "OpenAI News",
+        "url": "https://openai.com/news/rss.xml",
+        "limite": 5,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Hugging Face Blog",
+        "url": "https://huggingface.co/blog/feed.xml",
+        "limite": 5,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Hacker News IA (100+ pts)",
+        "url": "https://hnrss.org/newest?q=AI+OR+LLM+OR+Gemini+OR+Claude+OR+OpenAI+OR+DeepSeek+OR+MCP+OR+Antigravity+OR+RL&points=100",
+        "limite": 8,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Stable-Baselines3 Releases",
+        "url": "https://github.com/DLR-RM/stable-baselines3/releases.atom",
+        "limite": 3,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "PettingZoo Releases",
+        "url": "https://github.com/Farama-Foundation/PettingZoo/releases.atom",
+        "limite": 3,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Gymnasium Releases",
+        "url": "https://github.com/Farama-Foundation/Gymnasium/releases.atom",
+        "limite": 3,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "arXiv cs.AI",
+        "url": "https://export.arxiv.org/rss/cs.AI",
+        "limite": 6,
+        "fenetre_heures": 36,
+        "mots_cles": MOTS_CLES_ARXIV,
+    },
+    {
+        "categorie": "arXiv cs.LG",
+        "url": "https://export.arxiv.org/rss/cs.LG",
+        "limite": 6,
+        "fenetre_heures": 36,
+        "mots_cles": MOTS_CLES_ARXIV,
     },
 ]
+
+RECHERCHES_DDGS_FALLBACK: list[str] = [
+    "Google Gemini Helium Neon AI Studio Antigravity IDE update",
+    "Anthropic Claude OpenAI DeepSeek Cline OpenCode MCP release",
+    "OpenRouter free model GitHub Student Developer Pack",
+    "Campus France Mali 2027 bourse Master IA France MIAI AUF Eiffel MaliBots",
+    "site:reddit.com/r/LocalLLaMA OR site:reddit.com/r/GeminiAI OR site:reddit.com/r/MachineLearning release",
+    "site:x.com GoogleAI OR AnthropicAI OR OpenAI OR DeepSeek release",
+]
+
+
+def normaliser_url(url: str) -> str:
+    """Normalise une URL (scheme/host en minuscules, suppression utm_*/ref/#fragment/slash final)."""
+    brute = (url or "").strip()
+    if not brute or any(ch.isspace() for ch in brute):
+        return ""
+
+    try:
+        parts = urlsplit(brute)
+    except ValueError:
+        return ""
+
+    scheme = parts.scheme.lower()
+    if scheme not in ("http", "https") or not parts.netloc:
+        return ""
+
+    hostname = (parts.hostname or "").lower()
+    if not hostname:
+        return ""
+
+    port = parts.port
+    if (scheme == "http" and port == 80) or (scheme == "https" and port == 443):
+        port = None
+    netloc = f"{hostname}:{port}" if port else hostname
+
+    est_x = hostname in ("x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com")
+    params_filtres: list[tuple[str, str]] = []
+    for cle, valeur in parse_qsl(parts.query, keep_blank_values=False):
+        cle_min = cle.lower()
+        if cle_min.startswith("utm_") or cle_min in PARAMS_TRACKING:
+            continue
+        if est_x and cle_min in PARAMS_TRACKING_X:
+            continue
+        params_filtres.append((cle, valeur))
+
+    params_filtres.sort(key=lambda kv: (kv[0].lower(), kv[1]))
+    query = urlencode(params_filtres, doseq=True)
+    path = parts.path.rstrip("/")
+
+    return urlunsplit((scheme, netloc, path, query, ""))
+
+
+def est_url_redirection_grounding(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    if host == "vertexaisearch.cloud.google.com":
+        return True
+    if host in ("google.com", "www.google.com") and parts.path == "/url":
+        return True
+    return False
+
+
+def resoudre_url_grounding(uri: str) -> str:
+    """Résout une URL de redirection Google Grounding vers la vraie URL canonique."""
+    courante = (uri or "").strip()
+    if not courante:
+        return ""
+
+    for _ in range(3):
+        if not est_url_redirection_grounding(courante):
+            break
+        parts = urlsplit(courante)
+        host = (parts.hostname or "").lower()
+        if host in ("google.com", "www.google.com") and parts.path == "/url":
+            qs = dict(parse_qsl(parts.query))
+            cible = qs.get("q") or qs.get("url") or ""
+            if cible:
+                courante = cible
+                continue
+            return ""
+
+        try:
+            resp = requests.get(
+                courante,
+                allow_redirects=False,
+                timeout=6,
+                stream=True,
+                headers={"User-Agent": USER_AGENT},
+            )
+            try:
+                location = resp.headers.get("Location", "").strip()
+            finally:
+                resp.close()
+            if not location:
+                return ""
+            courante = urljoin(courante, location)
+        except Exception:
+            return ""
+
+    if est_url_redirection_grounding(courante):
+        return ""
+    return normaliser_url(courante)
 
 
 def charger_profil() -> str:
@@ -77,30 +247,103 @@ def charger_profil() -> str:
     return PROFIL_PATH.read_text(encoding="utf-8").strip()
 
 
-def charger_historique() -> list[str]:
+def charger_historique() -> list[dict[str, str]]:
+    """Charge historique.json (rétrocompatible avec l'ancien format liste d'URLs brutes)."""
     if not HISTORIQUE_PATH.exists():
         return []
     try:
         data = json.loads(HISTORIQUE_PATH.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError(f"historique.json invalide : {exc}") from exc
+
     if not isinstance(data, list):
         raise ValueError("historique.json doit contenir une liste JSON.")
-    return [str(item).strip() for item in data if str(item).strip()]
+
+    entrees: list[dict[str, str]] = []
+    for item in data:
+        if isinstance(item, str):
+            url_norm = normaliser_url(item)
+            if url_norm:
+                entrees.append({"url": url_norm, "sujet": "", "date": ""})
+        elif isinstance(item, dict):
+            url_norm = normaliser_url(str(item.get("url", "")))
+            sujet = str(item.get("sujet", "")).strip()
+            date_str = str(item.get("date", "")).strip()
+            if url_norm:
+                entrees.append({"url": url_norm, "sujet": sujet, "date": date_str})
+
+    return entrees
 
 
-def sauvegarder_historique(historique: list[str]) -> None:
-    deduplique: list[str] = list(dict.fromkeys(item.strip() for item in historique if item.strip()))
-    tronque = deduplique[-MAX_HISTORIQUE:]
+def extraire_urls_connues(historique: list[dict[str, str]]) -> set[str]:
+    return {e["url"] for e in historique if e.get("url")}
+
+
+def extraire_sujets_recents(
+    historique: list[dict[str, str]],
+    jours: int = JOURS_MEMOIRE_SEMANTIQUE,
+    maintenant: datetime | None = None,
+) -> list[dict[str, str]]:
+    """Retourne les événements datés des N derniers jours pour bloquer les doublons thématiques."""
+    ref = maintenant or datetime.now(timezone.utc)
+    limite = ref.date() - timedelta(days=jours)
+    recents: list[dict[str, str]] = []
+
+    for entree in historique:
+        sujet = entree.get("sujet", "").strip()
+        date_str = entree.get("date", "").strip()
+        if not sujet or not date_str:
+            continue
+        try:
+            date_obj = datetime.strptime(date_str[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        if date_obj >= limite:
+            recents.append(
+                {
+                    "date": date_obj.isoformat(),
+                    "sujet": sujet,
+                    "url": entree.get("url", ""),
+                }
+            )
+
+    return recents
+
+
+def sauvegarder_historique(historique: list[dict[str, str]]) -> None:
+    """Déduplique par URL normalisée (en privilégiant les entrées enrichies) et sauvegarde."""
+    par_url: dict[str, dict[str, str]] = {}
+    ordre: list[str] = []
+
+    for entree in historique:
+        url_norm = normaliser_url(entree.get("url", ""))
+        if not url_norm:
+            continue
+        propre = {
+            "url": url_norm,
+            "sujet": entree.get("sujet", "").strip()[:220],
+            "date": entree.get("date", "").strip()[:10],
+        }
+        if url_norm not in par_url:
+            ordre.append(url_norm)
+            par_url[url_norm] = propre
+        else:
+            existant = par_url[url_norm]
+            if (propre["sujet"] and not existant["sujet"]) or (
+                propre["date"] and propre["date"] >= existant["date"]
+            ):
+                par_url[url_norm] = propre
+
+    deduplique = [par_url[u] for u in ordre][-MAX_HISTORIQUE:]
     HISTORIQUE_PATH.write_text(
-        json.dumps(tronque, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(deduplique, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
 
 def nettoyer_texte(texte: str, limite: int = 400) -> str:
-    sans_html = re.sub(r"<[^>]+>", " ", texte)
-    propre = re.sub(r"\s+", " ", sans_html).strip()
+    sans_html = re.sub(r"<[^>]+>", " ", texte or "")
+    propre = re.sub(r"\s+", " ", html.unescape(sans_html)).strip()
     if len(propre) > limite:
         return propre[:limite].rstrip() + "..."
     return propre
@@ -131,205 +374,371 @@ def texte_enfant(element: ET.Element, noms: tuple[str, ...]) -> str:
     return ""
 
 
-def lire_flux_rss(deja_vus: set[str]) -> list[dict[str, str]]:
-    resultats: list[dict[str, str]] = []
+def parser_date_rss(valeur: str) -> datetime | None:
+    """Parse une date RSS/Atom (RFC 2822 ou ISO 8601) en datetime UTC."""
+    texte = (valeur or "").strip()
+    if not texte:
+        return None
 
-    for flux in FLUX_RSS:
+    try:
+        dt = parsedate_to_datetime(texte)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+    except (TypeError, ValueError, IndexError):
+        pass
+
+    try:
+        iso = texte[:-1] + "+00:00" if texte.endswith("Z") else texte
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        pass
+
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d"):
         try:
-            resp = requests.get(
-                flux["url"],
-                timeout=20,
-                headers={"User-Agent": "agent-veille/1.0"},
-            )
-            resp.raise_for_status()
-            racine = ET.fromstring(resp.content)
-        except Exception as exc:
-            print(
-                f"Avertissement : échec de lecture RSS ({flux['categorie']}) : {exc}",
-                file=sys.stderr,
-            )
+            dt = datetime.strptime(texte[:10], fmt).replace(tzinfo=timezone.utc)
+            return dt
+        except ValueError:
             continue
 
-        entrees = [
-            el
-            for el in racine.iter()
-            if el.tag.split("}")[-1].lower() in ("item", "entry")
-        ]
+    return None
 
-        for entree in entrees[: flux["limite"]]:
-            url = texte_enfant(entree, ("link",))
-            titre = nettoyer_texte(texte_enfant(entree, ("title",)), limite=200)
-            extrait = nettoyer_texte(
-                texte_enfant(entree, ("description", "summary", "content")),
-                limite=400,
-            )
-            if not url or url in deja_vus:
+
+def est_recent(dt: datetime | None, max_heures: int, maintenant: datetime) -> bool:
+    """Filtre strictement par date : rejette les items non datés ou plus vieux que max_heures."""
+    if dt is None:
+        return False
+    age_secondes = (maintenant - dt).total_seconds()
+    return age_secondes <= max_heures * 3600
+
+
+def _lire_un_flux_rss(
+    flux: dict[str, Any],
+    maintenant: datetime,
+) -> list[dict[str, str]]:
+    est_weekend = maintenant.weekday() in (5, 6)
+    fenetre_heures = max(int(flux.get("fenetre_heures", 24)), 36 if est_weekend else 24)
+    mots_cles: tuple[str, ...] = tuple(flux.get("mots_cles", ()))
+
+    try:
+        resp = requests.get(
+            flux["url"],
+            timeout=15,
+            headers={"User-Agent": USER_AGENT},
+        )
+        resp.raise_for_status()
+        racine = ET.fromstring(resp.content)
+    except Exception as exc:
+        print(
+            f"Avertissement : échec de lecture RSS ({flux['categorie']}) : {exc}",
+            file=sys.stderr,
+        )
+        return []
+
+    entrees = [
+        el
+        for el in racine.iter()
+        if el.tag.split("}")[-1].lower() in ("item", "entry")
+    ]
+
+    resultats: list[dict[str, str]] = []
+    for entree in entrees:
+        if len(resultats) >= int(flux["limite"]):
+            break
+
+        date_brute = texte_enfant(entree, ("pubdate", "published", "updated", "date"))
+        dt_pub = parser_date_rss(date_brute)
+        if not est_recent(dt_pub, fenetre_heures, maintenant):
+            continue
+
+        url_norm = normaliser_url(texte_enfant(entree, ("link",)))
+        if not url_norm:
+            continue
+
+        titre = nettoyer_texte(texte_enfant(entree, ("title",)), limite=200)
+        extrait = nettoyer_texte(
+            texte_enfant(entree, ("description", "summary", "content")),
+            limite=360,
+        )
+
+        if mots_cles:
+            blob = f"{titre} {extrait}".lower()
+            if not any(mc in blob for mc in mots_cles):
                 continue
-            deja_vus.add(url)
-            resultats.append(
-                {
-                    "categorie": f"RSS - {flux['categorie']}",
-                    "titre": titre,
-                    "url": url,
-                    "extrait": extrait,
-                }
-            )
+
+        resultats.append(
+            {
+                "categorie": f"RSS - {flux['categorie']}",
+                "titre": titre,
+                "url": url_norm,
+                "extrait": extrait,
+                "publie_le": dt_pub.isoformat() if dt_pub else "",
+            }
+        )
 
     return resultats
 
 
-def rechercher_web(historique: list[str]) -> list[dict[str, str]]:
-    deja_vus = set(historique)
+def lire_flux_rss(
+    urls_connues: set[str],
+    maintenant: datetime,
+) -> list[dict[str, str]]:
+    """Collecte les flux RSS en parallèle avec filtrage strict par date et déduplication d'URL."""
+    deja_vus = set(urls_connues)
     resultats: list[dict[str, str]] = []
 
-    with DDGS() as ddgs:
-        for i, requete in enumerate(RECHERCHES):
-            if i > 0:
-                time.sleep(1.5)
-            try:
-                bruts = ddgs.text(
-                    requete,
-                    max_results=6,
-                )
-            except Exception as exc:
-                print(
-                    f"Avertissement : échec de recherche DDGS ({requete}) : {exc}",
-                    file=sys.stderr,
-                )
-                continue
-
-            for item in bruts or []:
-                url = str(item.get("href", "")).strip()
-                titre = str(item.get("title", "")).strip()
-                extrait = str(item.get("body", "")).strip()
-                if not url or url in deja_vus:
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futurs = {
+            pool.submit(_lire_un_flux_rss, flux, maintenant): flux["categorie"]
+            for flux in FLUX_RSS
+        }
+        for futur in as_completed(futurs):
+            for item in futur.result():
+                if item["url"] in deja_vus:
                     continue
-                deja_vus.add(url)
-                resultats.append(
-                    {
-                        "categorie": f"DDGS - {requete}",
-                        "titre": titre,
-                        "url": url,
-                        "extrait": extrait,
-                    }
-                )
+                deja_vus.add(item["url"])
+                resultats.append(item)
 
-    resultats.extend(lire_flux_rss(deja_vus))
+    resultats.sort(key=lambda x: x.get("publie_le", ""), reverse=True)
+    return resultats
+
+
+def rechercher_ddgs_fallback(urls_connues: set[str]) -> list[dict[str, str]]:
+    """Recherche web de secours (< 24h via timelimit='d') si Google Search Grounding est indisponible."""
+    deja_vus = set(urls_connues)
+    resultats: list[dict[str, str]] = []
+
+    try:
+        with DDGS(timeout=8) as ddgs:
+            for requete in RECHERCHES_DDGS_FALLBACK:
+                try:
+                    bruts = ddgs.text(
+                        requete,
+                        max_results=5,
+                        timelimit="d",
+                        backend="duckduckgo",
+                    )
+                except Exception as exc:
+                    print(
+                        f"Avertissement : échec DDGS fallback ({requete}) : {exc}",
+                        file=sys.stderr,
+                    )
+                    continue
+
+                for item in bruts or []:
+                    url_norm = normaliser_url(str(item.get("href", "")))
+                    if not url_norm or url_norm in deja_vus:
+                        continue
+                    deja_vus.add(url_norm)
+                    resultats.append(
+                        {
+                            "categorie": f"DDGS (24h) - {requete}",
+                            "titre": nettoyer_texte(str(item.get("title", "")), limite=200),
+                            "url": url_norm,
+                            "extrait": nettoyer_texte(str(item.get("body", "")), limite=360),
+                            "publie_le": "",
+                        }
+                    )
+    except Exception as exc:
+        print(f"Avertissement : échec initialisation DDGS fallback : {exc}", file=sys.stderr)
+
     return resultats
 
 
 def construire_prompt(
     profil: str,
-    historique: list[str],
-    resultats_web: list[dict[str, str]],
+    sujets_recents: list[dict[str, str]],
+    resultats_rss: list[dict[str, str]],
+    utiliser_google_search: bool,
+    maintenant: datetime,
 ) -> str:
-    date_jour = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    historique_json = json.dumps(historique, ensure_ascii=False, indent=2)
-    resultats_json = json.dumps(resultats_web, ensure_ascii=False, indent=2)
+    date_jour = maintenant.strftime("%Y-%m-%d")
+    heure_utc = maintenant.strftime("%H:%M UTC")
+    historique_json = json.dumps(sujets_recents, ensure_ascii=False, indent=2)
+    flux_json = json.dumps(resultats_rss, ensure_ascii=False, indent=2)
 
-    return f"""Tu es un agent de veille autonome ultra-sélectif.
-Date du jour (UTC) : {date_jour}
+    if utiliser_google_search:
+        consigne_collecte = (
+            "1. Tu disposes de l'outil Google Search en temps réel EN PLUS des flux RSS ci-dessous.\n"
+            "   Effectue des recherches ciblées UNIQUEMENT sur les dernières 24 heures (aujourd'hui ou hier) pour capter les signaux frais absents des RSS :\n"
+            "   - Écosystème Gemini & Google AI : Gemini Helium, Gemini 4 Neon/Carbon, Google AI Pro, AI Studio, Antigravity IDE, quotas/resets/offres étudiantes.\n"
+            "   - IA, LLMs & Agents de code : Anthropic Claude, OpenAI, DeepSeek, Hugging Face, Cline, OpenCode, T3 Code, MCP, modèles gratuits OpenRouter, GitHub Student Developer Pack.\n"
+            "   - RL & Recherche : PettingZoo, Stable-Baselines3, Gymnasium.\n"
+            "   - Opportunités académiques & tech Afrique : Campus France Mali 2027, bourses Master IA France 2027 (MIAI Cluster / UCA, AUF, Eiffel), MaliBots / IA au Mali.\n"
+            "   - Signaux temps réel : site:x.com, site:reddit.com/r/LocalLLaMA, site:reddit.com/r/MachineLearning, site:reddit.com/r/GeminiAI, site:reddit.com/r/Bard.\n"
+            "2. Combine les résultats vérifiés de tes recherches Google Search (< 24h uniquement) avec <flux_rss_recents>. N'invente JAMAIS d'URL ni d'événement."
+        )
+    else:
+        consigne_collecte = (
+            "1. Analyse UNIQUEMENT les éléments fournis dans <flux_rss_recents>. N'invente JAMAIS d'URL ni d'information absente de ces sources.\n"
+            "2. Ignore tout élément qui te semble ancien (> 24h, ou > 36h pour arXiv) ou sans annonce concrète."
+        )
+
+    return f"""Tu es un agent de veille autonome ultra-sélectif, fiable et sans bruit.
+Date et heure actuelles : {date_jour} à {heure_utc}.
 
 Voici le profil et les règles strictes de veille de l'utilisateur :
 <profil>
 {profil}
 </profil>
 
-Voici les éléments (URLs ou identifiants) DÉJÀ envoyés précédemment (NE JAMAIS les renvoyer ni les dupliquer) :
-<historique>
+Voici les événements DÉJÀ envoyés au cours des {JOURS_MEMOIRE_SEMANTIQUE} derniers jours (BLOQUE impérativement tout doublon thématique même si la source ou l'URL diffère) :
+<historique_recent>
 {historique_json}
-</historique>
+</historique_recent>
 
-Voici les résultats de recherche web et flux RSS collectés aujourd'hui :
-<resultats_web>
-{resultats_json}
-</resultats_web>
+Voici les articles récents collectés localement (déjà filtrés par fraîcheur) :
+<flux_rss_recents>
+{flux_json}
+</flux_rss_recents>
 
 TA MISSION :
-1. Analyse UNIQUEMENT les résultats fournis dans <resultats_web>. N'invente jamais d'URL ni d'information absente de ces résultats.
-2. Filtre impitoyablement selon les règles du <profil> : ignore tout article généraliste, contenu ancien, page générique sans annonce concrète, offre senior (3+ ans d'expérience) ou élément déjà couvert dans <historique>.
-3. S'il n'y a aucune nouveauté concrète et pertinente, mets `"envoyer": false`, `"message": ""` et `"nouveaux_items": []`.
-4. S'il y a au moins une nouveauté pertinente, mets `"envoyer": true` et rédige un résumé concis, structuré (par axe si pertinent) et directement actionnable dans `"message"`.
+{consigne_collecte}
+3. Filtre impitoyablement selon <profil> :
+   - Ne retiens QUE des annonces concrètes et fraîches (< 24h ; 36h max pour arXiv).
+   - Rejette totalement : gaming (Brawl Stars, Minecraft, etc.), anime/manga, Samsung/smartphones, rumeurs non vérifiées, tutoriels basiques, articles marketing généralistes, offres d'emploi senior (3+ ans d'expérience).
+   - Rejette tout sujet déjà couvert dans <historique_recent>, même reformulé ou relayé par un autre média.
+   - Pour arXiv (`cs.AI` / `cs.LG`), sois extrêmement sévère : ne garde un papier que s'il s'agit d'une avancée majeure en RL, Multi-Agent RL ou agents autonomes.
+4. S'il n'y a aucune nouveauté concrète et pertinente, retourne `"envoyer": false` et `"items": []`.
+5. Maximum 8 items (les plus impactants, classés par priorité selon <profil>).
 
 FORMAT DE SORTIE OBLIGATOIRE :
-Réponds UNIQUEMENT avec un objet JSON valide (aucun texte avant ou après) respectant exactement ce schéma :
+Réponds UNIQUEMENT avec un objet JSON valide (aucun texte autour) respectant exactement ce schéma :
 ```json
 {{
   "envoyer": true,
-  "message": "<b>Veille IA &amp; Opportunités</b>\\n\\n• <b>Titre court</b> — Résumé concis (date limite / intérêt). <a href=\\"[https://exemple.com](https://exemple.com)\\">Voir l'annonce</a>",
-  "nouveaux_items": [
-    "[https://exemple.com](https://exemple.com)"
+  "items": [
+    {{
+      "axe": "Écosystème Gemini & Google AI",
+      "titre": "Sortie de Gemini 4 Helium dans AI Studio",
+      "resume": "Nouveau modèle rapide avec niveau de thinking minimal et quotas mis à jour pour les développeurs.",
+      "sujet": "Sortie de Gemini 4 Helium dans Google AI Studio",
+      "url": "https://exemple.com/annonce-gemini-helium",
+      "source": "Google AI Blog"
+    }}
   ]
 }}
 ```
 
-CONTRAINTES STRICTES POUR `message` (HTML Telegram) :
-- Utilise UNIQUEMENT les balises HTML supportées par Telegram : `<b>`, `<i>`, `<u>`, `<s>`, `<a href="...">`, `<code>`, `<pre>`, `<blockquote>`.
-- N'utilise JAMAIS `<p>`, `<br>`, `<ul>`, `<li>`, `<h1>` ou de syntaxe Markdown (`**`, `##`, `[texte](url)`). Utilise des sauts de ligne `\\n` et des puces `•`.
-- Échappe `&` en `&amp;` dans le texte normal et évite `<` ou `>` hors balises HTML valides.
-- Inclus toujours les liens cliquables `<a href="...">...</a>` exacts issus de <resultats_web>.
-- Garde le message concis (moins de 3500 caractères).
-- Dans `nouveaux_items`, liste l'URL exacte (issue de <resultats_web>) de chaque nouveauté incluse dans `message`.
+RÈGLES STRICTES SUR LES CHAMPS JSON :
+- `url` : une vraie URL propre commençant par `https://` ou `http://`, sans syntaxe Markdown (`[texte](url)` interdit).
+- `sujet` : résumé court et factuel (12 mots max) de l'événement, utilisé comme mémoire anti-doublon pendant 7 jours.
+- `titre` et `resume` : texte brut propre (pas de Markdown `**` ni de balises HTML).
+- `axe` : l'un des 5 axes du profil.
 """
 
 
-def est_erreur_recuperable(exc: Exception) -> bool:
+def est_erreur_modele_retentable(exc: Exception) -> bool:
     code = getattr(exc, "code", None)
     if code in (404, 429, 503):
         return True
     texte = str(exc).lower()
-    return (
-        "404" in texte
-        or "429" in texte
-        or "503" in texte
-        or "not_found" in texte
-        or "resource_exhausted" in texte
-        or "unavailable" in texte
-        or "overloaded" in texte
+    return any(
+        motif in texte
+        for motif in (
+            "404",
+            "not_found",
+            "not found",
+            "429",
+            "503",
+            "resource_exhausted",
+            "unavailable",
+            "overloaded",
+        )
     )
 
 
-def appeler_gemini_avec_secours(client: genai.Client, prompt: str) -> str:
+def extraire_sources_grounding(response: Any) -> list[dict[str, str]]:
+    """Extrait et résout les vraies URLs/titres depuis grounding_metadata.grounding_chunks."""
+    candidates = getattr(response, "candidates", None) or []
+    if not candidates:
+        return []
+
+    gm = getattr(candidates[0], "grounding_metadata", None)
+    chunks = getattr(gm, "grounding_chunks", None) or []
+    sources: list[dict[str, str]] = []
+    deja_vues: set[str] = set()
+
+    for chunk in chunks:
+        web = getattr(chunk, "web", None)
+        if not web:
+            continue
+        uri_brute = str(getattr(web, "uri", "") or "").strip()
+        titre = str(getattr(web, "title", "") or "").strip()
+        domaine = str(getattr(web, "domain", "") or "").strip().lower()
+        if not uri_brute:
+            continue
+
+        url_resolue = resoudre_url_grounding(uri_brute)
+        if not url_resolue or url_resolue in deja_vues:
+            continue
+        deja_vues.add(url_resolue)
+        sources.append(
+            {
+                "url": url_resolue,
+                "titre": titre,
+                "domaine": domaine or (urlsplit(url_resolue).hostname or "").lower(),
+            }
+        )
+
+    return sources
+
+
+def appeler_gemini(
+    client: genai.Client,
+    prompt: str,
+    utiliser_google_search: bool,
+) -> tuple[str, list[dict[str, str]], str]:
+    """Appelle Gemini avec fallback sur 404/429/503. Ne force jamais response_mime_type avec google_search."""
     derniere_erreur: Exception | None = None
 
-    for tentative in range(1, MAX_TENTATIVES_GEMINI + 1):
-        for modele in MODELS_FALLBACK:
-            try:
-                response = client.models.generate_content(
-                    model=modele,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.2,
-                    ),
+    for modele in MODELS_FALLBACK:
+        try:
+            config = (
+                types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())],
                 )
-                if not response.text:
-                    raise RuntimeError(f"Réponse vide reçue du modèle {modele}.")
-                print(f"Analyse effectuée avec le modèle : {modele} (tentative {tentative})")
-                return response.text
-            except Exception as exc:
-                if est_erreur_recuperable(exc):
-                    print(
-                        f"Avertissement : {modele} indisponible (tentative {tentative}/{MAX_TENTATIVES_GEMINI}) : {exc}",
-                        file=sys.stderr,
-                    )
-                    derniere_erreur = exc
-                    continue
-                raise
-
-        if tentative < MAX_TENTATIVES_GEMINI:
-            print(
-                f"Tous les modèles sont saturés, nouvelle tentative dans {DELAI_REESSAI_SECONDES}s...",
-                file=sys.stderr,
+                if utiliser_google_search
+                else types.GenerateContentConfig()
             )
-            time.sleep(DELAI_REESSAI_SECONDES)
+            response = client.models.generate_content(
+                model=modele,
+                contents=prompt,
+                config=config,
+            )
+            texte = (response.text or "").strip()
+            if not texte:
+                raise RuntimeError(f"Réponse vide reçue du modèle {modele}.")
+
+            grounding_sources = (
+                extraire_sources_grounding(response) if utiliser_google_search else []
+            )
+            mode_txt = "avec Google Search Grounding" if utiliser_google_search else "sans Grounding"
+            print(f"Analyse effectuée avec le modèle : {modele} ({mode_txt})")
+            return texte, grounding_sources, modele
+        except Exception as exc:
+            if est_erreur_modele_retentable(exc):
+                print(
+                    f"Avertissement : {modele} indisponible/quota/introuvable (404/429/503), "
+                    f"passage au modèle suivant ({exc})",
+                    file=sys.stderr,
+                )
+                derniere_erreur = exc
+                continue
+            raise
 
     raise RuntimeError(
-        f"Tous les modèles Gemini ont échoué après {MAX_TENTATIVES_GEMINI} tentatives : {derniere_erreur}"
+        f"Tous les modèles Gemini ont échoué (404/429/503) : {derniere_erreur}"
     ) from derniere_erreur
 
 
 def extraire_json(texte: str) -> dict[str, Any]:
-    contenu = texte.strip()
+    """Extrait robustement un objet JSON depuis une réponse LLM (avec ou sans bloc ```json)."""
+    contenu = (texte or "").strip()
 
     bloc = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", contenu, flags=re.DOTALL)
     if bloc:
@@ -338,33 +747,166 @@ def extraire_json(texte: str) -> dict[str, Any]:
         debut = contenu.find("{")
         fin = contenu.rfind("}")
         if debut == -1 or fin == -1 or fin <= debut:
-            raise ValueError(f"Aucun objet JSON trouvé dans la réponse du modèle :\n{contenu[:500]}")
+            raise ValueError(
+                f"Aucun objet JSON trouvé dans la réponse du modèle :\n{contenu[:500]}"
+            )
         candidat = contenu[debut : fin + 1]
 
     try:
         resultat = json.loads(candidat)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"JSON mal formé renvoyé par le modèle : {exc}\nExtrait : {candidat[:500]}") from exc
+        raise ValueError(
+            f"JSON mal formé renvoyé par le modèle : {exc}\nExtrait : {candidat[:500]}"
+        ) from exc
 
     if not isinstance(resultat, dict):
         raise ValueError("La réponse JSON du modèle doit être un objet.")
 
-    envoyer = resultat.get("envoyer")
-    message = resultat.get("message", "")
-    nouveaux_items = resultat.get("nouveaux_items", [])
+    envoyer = bool(resultat.get("envoyer", False))
+    items_bruts = resultat.get("items", [])
+    if not isinstance(items_bruts, list):
+        raise ValueError(f"Champ 'items' invalide (liste attendue) : {items_bruts!r}")
 
-    if not isinstance(envoyer, bool):
-        raise ValueError(f"Champ 'envoyer' invalide (booléen attendu) : {envoyer!r}")
-    if not isinstance(message, str):
-        raise ValueError(f"Champ 'message' invalide (chaîne attendue) : {message!r}")
-    if not isinstance(nouveaux_items, list):
-        raise ValueError(f"Champ 'nouveaux_items' invalide (liste attendue) : {nouveaux_items!r}")
+    items_propres: list[dict[str, str]] = []
+    for it in items_bruts:
+        if not isinstance(it, dict):
+            continue
+        items_propres.append(
+            {
+                "axe": str(it.get("axe", "Veille IA")).strip() or "Veille IA",
+                "titre": str(it.get("titre", "")).strip(),
+                "resume": str(it.get("resume", "")).strip(),
+                "sujet": str(it.get("sujet", "")).strip(),
+                "url": str(it.get("url", "")).strip(),
+                "source": str(it.get("source", "")).strip(),
+            }
+        )
 
     return {
-        "envoyer": envoyer,
-        "message": message.strip(),
-        "nouveaux_items": [str(item).strip() for item in nouveaux_items if str(item).strip()],
+        "envoyer": envoyer and bool(items_propres),
+        "items": items_propres,
     }
+
+
+def _nettoyer_url_markdown(brute: str) -> str:
+    """Extrait une URL propre même si un modèle glisse accidentellement [texte](url)."""
+    texte = (brute or "").strip()
+    m = re.search(r"\((https?://[^)\s]+)\)", texte)
+    if m:
+        return m.group(1)
+    m2 = re.search(r"https?://[^\s<>\"']+", texte)
+    return m2.group(0) if m2 else ""
+
+
+def _associer_source_grounding(
+    item: dict[str, str],
+    grounding_sources: list[dict[str, str]],
+) -> str:
+    """Tente d'associer un item à une vraie URL résolue issue de grounding_chunks."""
+    if not grounding_sources:
+        return ""
+
+    url_item = item.get("url", "")
+    domaine_item = (urlsplit(url_item).hostname or "").lower() if url_item else ""
+    source_min = item.get("source", "").lower()
+    mots_titre = {
+        m for m in re.findall(r"[a-z0-9]{4,}", item.get("titre", "").lower())
+    }
+
+    meilleur_score = 0
+    meilleure_url = ""
+    for src in grounding_sources:
+        score = 0
+        dom = src.get("domaine", "").lower()
+        titre_src = src.get("titre", "").lower()
+        if domaine_item and dom and (domaine_item == dom or dom.endswith("." + domaine_item)):
+            score += 4
+        if source_min and (source_min in dom or source_min in titre_src):
+            score += 3
+        if mots_titre:
+            mots_src = set(re.findall(r"[a-z0-9]{4,}", f"{titre_src} {src['url'].lower()}"))
+            score += len(mots_titre & mots_src)
+        if score > meilleur_score:
+            meilleur_score = score
+            meilleure_url = src["url"]
+
+    return meilleure_url if meilleur_score >= 2 else ""
+
+
+def valider_et_filtrer_items(
+    items: list[dict[str, str]],
+    sources_locales: list[dict[str, str]],
+    grounding_sources: list[dict[str, str]],
+    urls_connues: set[str],
+) -> list[dict[str, str]]:
+    """Valide les URLs, résout les redirections grounding et bloque tout doublon d'URL."""
+    urls_locales = {s["url"] for s in sources_locales if s.get("url")}
+    urls_grounding = {s["url"] for s in grounding_sources if s.get("url")}
+    urls_verifiees = urls_locales | urls_grounding
+
+    deja_ajoutes: set[str] = set()
+    valides: list[dict[str, str]] = []
+
+    for item in items:
+        titre = item.get("titre", "").strip()
+        resume = item.get("resume", "").strip()
+        if not titre or not resume:
+            continue
+
+        url_brute = _nettoyer_url_markdown(item.get("url", ""))
+        if url_brute and est_url_redirection_grounding(url_brute):
+            url_norm = resoudre_url_grounding(url_brute)
+        else:
+            url_norm = normaliser_url(url_brute)
+
+        if grounding_sources and (not url_norm or url_norm not in urls_verifiees):
+            url_chunk = _associer_source_grounding(item, grounding_sources)
+            if url_chunk:
+                url_norm = url_chunk
+
+        if not url_norm:
+            continue
+        if url_norm in urls_connues or url_norm in deja_ajoutes:
+            continue
+
+        deja_ajoutes.add(url_norm)
+        domaine = (urlsplit(url_norm).hostname or "").removeprefix("www.")
+        sujet = item.get("sujet", "").strip() or titre[:120]
+
+        valides.append(
+            {
+                "axe": item.get("axe", "Veille IA").strip() or "Veille IA",
+                "titre": titre,
+                "resume": resume,
+                "sujet": sujet[:180],
+                "url": url_norm,
+                "source": item.get("source", "").strip() or domaine or "Source",
+            }
+        )
+
+    return valides
+
+
+def formater_message_telegram(items: list[dict[str, str]]) -> str:
+    """Construit un HTML Telegram strictement valide, groupé par axe."""
+    groupes: dict[str, list[dict[str, str]]] = {}
+    for item in items:
+        groupes.setdefault(item["axe"], []).append(item)
+
+    lignes: list[str] = ["<b>📡 Veille IA &amp; Opportunités</b>"]
+    for axe, liste in groupes.items():
+        lignes.append(f"\n<b>▸ {html.escape(axe)}</b>")
+        for it in liste:
+            titre_esc = html.escape(it["titre"])
+            resume_esc = html.escape(it["resume"])
+            source_esc = html.escape(it["source"])
+            url_esc = html.escape(it["url"], quote=True)
+            lignes.append(
+                f'• <b>{titre_esc}</b> — {resume_esc} '
+                f'(<a href="{url_esc}">{source_esc}</a>)'
+            )
+
+    return "\n".join(lignes)
 
 
 def decouper_message(message: str, limite: int = TELEGRAM_MAX_LEN) -> list[str]:
@@ -390,7 +932,7 @@ def decouper_message(message: str, limite: int = TELEGRAM_MAX_LEN) -> list[str]:
     return morceaux
 
 
-def envoyer_telegram(message: str) -> None:
+def envoyer_telegram(message: str, silencieux: bool = False) -> None:
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
@@ -401,11 +943,12 @@ def envoyer_telegram(message: str) -> None:
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     for morceau in decouper_message(message):
-        payload = {
+        payload: dict[str, Any] = {
             "chat_id": chat_id,
             "text": morceau,
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
+            "disable_notification": silencieux,
         }
         resp = requests.post(url, json=payload, timeout=30)
         if resp.status_code == 400 and "can't parse entities" in resp.text.lower():
@@ -422,35 +965,128 @@ def envoyer_telegram(message: str) -> None:
             )
 
 
-def main() -> None:
-    if not os.environ.get("GEMINI_API_KEY", "").strip():
+def parser_arguments(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Agent de veille autonome Telegram (RSS + Gemini Google Search Grounding)."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Exécute la collecte et l'analyse Gemini sans envoyer sur Telegram ni modifier historique.json.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser_arguments(argv)
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
         raise EnvironmentError("La variable d'environnement GEMINI_API_KEY est requise.")
+
+    maintenant = datetime.now(timezone.utc)
+    date_jour = maintenant.strftime("%Y-%m-%d")
 
     profil = charger_profil()
     historique = charger_historique()
-    resultats_web = rechercher_web(historique)
+    urls_connues = extraire_urls_connues(historique)
+    sujets_recents = extraire_sujets_recents(historique, maintenant=maintenant)
 
-    if not resultats_web:
-        print("Rien de nouveau (aucun résultat brut non vu).")
-        envoyer_telegram(MESSAGE_RIEN_DE_NOUVEAU)
+    resultats_rss = lire_flux_rss(urls_connues, maintenant)
+    print(f"Flux RSS collectés (frais & inédits) : {len(resultats_rss)} élément(s).")
+
+    client = (
+        genai.Client(vertexai=True, api_key=api_key)
+        if api_key.startswith("AQ.")
+        else genai.Client(api_key=api_key)
+    )
+    sources_locales = list(resultats_rss)
+    grounding_sources: list[dict[str, str]] = []
+    modele_utilise = ""
+    grounding_actif = False
+    items_valides: list[dict[str, str]] = []
+
+    prompt_grounding = construire_prompt(
+        profil=profil,
+        sujets_recents=sujets_recents,
+        resultats_rss=resultats_rss,
+        utiliser_google_search=True,
+        maintenant=maintenant,
+    )
+
+    reponse_texte = ""
+    try:
+        reponse_texte, grounding_sources, modele_utilise = appeler_gemini(
+            client, prompt_grounding, utiliser_google_search=True
+        )
+        grounding_actif = True
+    except RuntimeError as exc:
+        print(
+            f"Avertissement : Google Search Grounding indisponible sur tous les modèles ({exc}). "
+            "Bascule sur recherche DDGS (timelimit='d') + analyse Gemini sans Grounding.",
+            file=sys.stderr,
+        )
+        resultats_ddgs = rechercher_ddgs_fallback(urls_connues | {r["url"] for r in resultats_rss})
+        print(f"Résultats DDGS fallback (< 24h) : {len(resultats_ddgs)} élément(s).")
+        sources_locales.extend(resultats_ddgs)
+
+        if sources_locales:
+            prompt_secours = construire_prompt(
+                profil=profil,
+                sujets_recents=sujets_recents,
+                resultats_rss=sources_locales,
+                utiliser_google_search=False,
+                maintenant=maintenant,
+            )
+            reponse_texte, _, modele_utilise = appeler_gemini(
+                client, prompt_secours, utiliser_google_search=False
+            )
+
+    if reponse_texte:
+        resultat = extraire_json(reponse_texte)
+        if resultat["envoyer"]:
+            items_valides = valider_et_filtrer_items(
+                items=resultat["items"],
+                sources_locales=sources_locales,
+                grounding_sources=grounding_sources,
+                urls_connues=urls_connues,
+            )
+
+    if items_valides:
+        message_final = formater_message_telegram(items_valides)
+        silencieux = False
+        nouvelles_entrees = [
+            {
+                "url": it["url"],
+                "sujet": it["sujet"],
+                "date": date_jour,
+            }
+            for it in items_valides
+        ]
+    else:
+        message_final = MESSAGE_RAS
+        silencieux = True
+        nouvelles_entrees = []
+
+    if args.dry_run:
+        print("\n================ [DRY-RUN] ================")
+        print(f"Modèle utilisé         : {modele_utilise or 'Aucun (aucune source fraîche)'}")
+        print(f"Google Search Grounding: {'Actif' if grounding_actif else 'Fallback sans Grounding'}")
+        print(f"Grounding chunks résolus: {len(grounding_sources)}")
+        print(f"disable_notification   : {silencieux}")
+        print(f"Items retenus          : {len(items_valides)}")
+        print("--------------- MESSAGE HTML --------------")
+        print(message_final)
+        print("--------- AJOUTS HISTORIQUE (SIMULÉ) ------")
+        print(json.dumps(nouvelles_entrees, ensure_ascii=False, indent=2))
+        print("===========================================")
         return
 
-    prompt = construire_prompt(profil, historique, resultats_web)
-
-    client = genai.Client()
-    reponse_texte = appeler_gemini_avec_secours(client, prompt)
-    resultat = extraire_json(reponse_texte)
-
-    if not resultat["envoyer"] or not resultat["message"]:
-        print("Rien de nouveau (filtré par Gemini).")
-        envoyer_telegram(MESSAGE_RIEN_DE_NOUVEAU)
-        return
-
-    envoyer_telegram(resultat["message"])
-    print(f"Notification Telegram envoyée ({len(resultat['nouveaux_items'])} nouvel(aux) item(s)).")
-
-    if resultat["nouveaux_items"]:
-        historique.extend(resultat["nouveaux_items"])
+    envoyer_telegram(message_final, silencieux=silencieux)
+    if silencieux:
+        print("Message RAS envoyé silencieusement sur Telegram.")
+    else:
+        print(f"Notification Telegram envoyée ({len(items_valides)} nouveauté(s)).")
+        historique.extend(nouvelles_entrees)
         sauvegarder_historique(historique)
         print("historique.json mis à jour.")
 

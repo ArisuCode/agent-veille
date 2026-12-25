@@ -2,9 +2,19 @@ name: Agent de veille autonome
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Exécuter en mode --dry-run (sans Telegram ni modification d'historique.json)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
+
+concurrency:
+  group: veille-autonome
+  cancel-in-progress: false
 
 jobs:
   veille:
@@ -14,10 +24,10 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
-      - name: Installer Python 3.11
+      - name: Installer Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           cache: 'pip'
 
       - name: Installer les dépendances
@@ -30,15 +40,22 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python agent.py
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python agent.py --dry-run
+          else
+            python agent.py
+          fi
 
       - name: Sauvegarder historique.json si modifié
+        if: ${{ inputs.dry_run != true }}
         run: |
-          if ! git diff --quiet historique.json; then
+          if [ -n "$(git status --porcelain historique.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add historique.json
-            git commit -m "[skip ci] Mise a jour historique"
+            git commit -m "[skip ci] Mise à jour historique.json"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
             git push
           else
             echo "Aucun changement dans historique.json"
