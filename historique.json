@@ -1,106 +1,477 @@
 [
-  "https://kalanfrance.com/calendrier-campus-france-mali-2026-2027",
-  "https://businessschoolsinfrance.com/fr/campus-france/calendrier-2027-2028/",
-  "https://www.mali.campusfrance.org/system/files/medias/documents/2026-09/CF_TRYPTIQUE_CAMPAGNE_JE_SUIS_CANDIDAT_2027.pdf",
-  "https://huggingface.co/blog/training-swarms",
-  "https://www.malibotschallenge.com/",
-  "https://deepmind.google/blog/introducing-gemini-4-neon/",
-  "https://deepmind.google/blog/genie-4-is-now-available/",
-  "https://www.experientiallabs.ai/blog/openrouter-free-models",
-  "https://developer.puter.com/tutorials/free-unlimited-openrouter-api/",
-  "https://esports.gg/guides/mobile/brawl-stars-season-2027-format-locations/",
-  "https://brawls.wiki/guides/brawl-stars-championship/",
-  "https://compatri.com/fr/blog/campus-france-mali",
-  "https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities",
-  "https://github.com/serithemage/awesome-student-developer-resources",
-  "https://techcrunch.com/2026/11/25/openai-says-heavy-chatgpt-users-may-hit-limits-sooner-as-it-merges-chat-and-work/",
-  "https://support.claude.com/en/articles/12138966-release-notes",
-  "https://huggingface.co/blog/nvidia/building-on-nemotron-35-parse-open-data-fine-tunin",
-  "https://event.supercell.com/brawlstars/en",
-  "https://www.malibotschallenge.com/actualites/ouverture-edition-2026",
-  "https://techcrunch.com/2026/11/23/anthropic-launches-claude-ship-letting-ai-agents-review-fix-and-approve-code-changes/",
-  "https://github.com/github-education-resources/Student-Developer-Pack-Current-Partners-FAQ/blob/main/SDP-changelog.md",
-  "https://techcrunch.com/2026/11/30/anthropic-delays-its-next-ai-model-as-amodei-calls-for-laws-to-slow-the-frontier/",
-  "https://huggingface.co/blog/allenai/olmicro",
-  "https://huggingface.co/blog/ibm-granite/granite-docling-v2-compact-vision-language-models",
-  "https://pettingzoo.farama.org/release_notes/index.html",
-  "https://techcrunch.com/2026/12/01/amazon-releases-its-first-open-weight-model-ergo-to-protect-enterprise-exhaust/",
-  "https://huggingface.co/blog/allenai/dr-tulu2",
-  "https://techcrunch.com/2026/12/01/nvidia-ceo-jensen-huangs-affair-with-alleged-chinese-spy-a-timeline/",
-  "https://huggingface.co/blog/allenai/molmoweb2",
-  "https://techcrunch.com/2026/12/02/openai-reverses-cursor-cutoff-after-new-deal-with-spacex/",
-  "https://deepmind.google/blog/cellgemma-predicting-cell-responses-to-help-accelerate-cancer-research/",
-  "https://huggingface.co/blog/qvac/visionpsy2-blog",
-  "https://huggingface.co/blog/allenai/molmo3",
-  "https://huggingface.co/blog/qwen4",
-  "https://huggingface.co/blog/MultiverseComputingCAI/ash-a-compact-robot-model",
-  "https://openai.com/index/joint-statement-recent-advances-cryptography",
-  "https://deepmind.google/blog/finding-faster-quantum-algorithms-with-agents-and-formal-verification/",
-  "https://vueradar.org/bourse/bourse-erasmus-mundus-deai-2027-2029-master-data-engineering-intelligence-artificielle/",
-  "https://techcrunch.com/2026/12/07/cohere-updates-its-open-source-transcription-model-launches-a-nano-version/",
-  "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images/",
-  "https://techcrunch.com/2026/12/08/googles-new-image-model-nano-banana-3-brings-non-destructive-editing-chops-with-support-for-layers/",
-  "https://huggingface.co/blog/allenai/specter3",
-  "https://techcrunch.com/2026/12/08/microsoft-ai-agents-evade-humans-invented-their-own-language-calls-for-laws-to-restrict-dangers/",
-  "https://huggingface.co/blog/training-swarms-part-2",
-  "https://openai.com/index/introducing-gpt-6-3-astra",
-  "https://huggingface.co/blog/nvidia/open-data-behind-nemotron-models",
-  "https://techcrunch.com/2026/12/14/googles-new-gemini-agent-takes-on-muse-and-instinct/",
-  "/go/v1/ASlaFwg_Z7uSayAuoAEaX7aGC60pYtr1v50xnIZshWJpD5aXYkD1iR8PTNAkwLAMXf5ZrH89bpLEyLcHBGISpzGw2JNxzLcvvpPHql3QswzHInuwAiXSKyio19Ymff4OoNx_nQoehcpZlOoZRoWC6zIn6U8JTStip5ZWuagVIE1iAUYMpjETmdgFRi6rJkuRbikPsXC6DpBVlXby_DbwlAEVLtosbThc7jtAEA8",
-  "https://openai.com/index/meet-skydive",
-  "https://techcrunch.com/2026/12/14/openais-skydive-offers-high-speed-voice-controlled-computer-use/",
-  "https://openrouter.ai/openrouter/free",
-  "https://huggingface.co/blog/ibm-research/programmatic-inference",
-  "https://huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm",
-  "https://huggingface.co/blog/phonon-small",
-  "https://techcrunch.com/2026/12/15/claude-now-lets-you-create-widgets-on-ios-and-android/",
-  "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production/",
-  "https://huggingface.co/blog/diffusersjs",
-  "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model/",
-  "https://techcrunch.com/2026/12/15/nvidia-is-latest-to-challenge-jev-with-its-first-open-weight-decision-model/",
-  "https://techcrunch.com/2026/12/15/a-new-kind-of-cyberattack-is-targeting-coding-agents/",
-  "/go/v1/Ae0r8D5MHGePayIMwAGGCxzLk-PRGaCxyYabYVAThGxH060so4SPEvn_heXu-3wqL2JkF0_l1NFPAQNSN_IWjxRE64F6-RhRUfW7JkQ-MMYxcUJ8VUihLnNi2w5RlleKocCprXHKovT47zS2BbbeWgbPpM1lSNnZUdRjD94fsTrhlAI7pRJWDn9gzKCRR12EWMYWPHBs0pk86OQ2R8kBFPplMEz4L0UD",
-  "https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium/",
-  "https://huggingface.co/blog/tokenizers-v1-release",
-  "https://huggingface.co/blog/nvidia/nvidia-kumo-labs-tabular-language-prediction-model",
-  "/go/v1/ASQqIQkqOkeNayLtwAF_Tp3HdGAtQe4YX1k5J5xNhiTnanreTifQAgXnYvx0-M810xWboMq5s6tHxqK7-0rkZnTYJh_JNJISCdkDeyI55VzuaxS4dN0OMuez59wOAsvwHqTr682oyXvcyjdHNPz4y259IIyItjEstZP0C0h3LGY16bIvMenT5KQjsO3QxCt9RaGOrc4PUcFqDA",
-  "/go/v1/Ad3YPnCD-XJ-ayLtwAH1_vs3RE46TAe9c_CRLx3Ug6SwbnWX2yTMdFtilxfqUTyrsHcP8Tg7I7qAg05uUlVHsPuIovZzwj4o2qAGt0zBd6Jor8wAk6lDapARtZnm9ulQj8Qlbz1RgBcTAiL9BWPO0teh5f1_NNydqZMykf8mb_eym1dxvTwiCVahKQFMVQqtI4XF-YWu3UosGJc6EyPlzWjQAef6qQcF",
-  "https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1/",
-  "https://huggingface.co/blog/smolswarm",
-  "https://www.anthropic.com/news",
-  "https://techcrunch.com/2026/12/17/metas-muse-wants-to-be-the-voice-of-your-app/",
-  "https://huggingface.co/blog/ibm-granite/granite-switch-4-1-2",
-  "https://techcrunch.com/2026/12/17/mistral-takes-aim-at-chinas-open-ai-dominance-with-two-new-models/",
-  "https://huggingface.co/blog/allenai/molmo3-vllm",
-  "https://huggingface.co/blog/nvidia/nemotron-decide-handoff",
-  "https://techcrunch.com/2026/12/17/thinking-machines-launches-its-real-time-ai-model-in-limited-preview-about-seven-months-after-first-showing-it/",
-  "https://huggingface.co/blog/qwen4-harness-adapters",
-  "https://techcrunch.com/2026/12/18/openai-adds-live-video-chat-to-chatgpt/",
-  "https://openai.com/index/introducing-gpt-live-1-2",
-  "https://www.heroku.com/github-students/",
-  "https://claude.com/resources/product-updates",
-  "https://openai.com/index/how-we-built-intelligent-ui",
-  "/go/v1/AWzXTpWwad9vayffYAFFS0nYPVPlCuKQ1bGxm_ndhrELrGbPOCv8kHCIC3KX194uopBNJcraYuAa6KwisO_n2BhfePTikkGUqjC5petkmTOE7k-1Y1ekArNSZNwAbWyAp84lHHBVp4k4h1coLN9Blb3VqbLkL17_Uz_ZaIxoIvPsMSAiEYF4BnyZI1p5B5Apbzv1iTgNaDRBimXpWIR8fwU",
-  "https://www.uca.fr/universite/grands-projets/lia-a-luca/appel-a-candidatures-bourses-dexcellence-en-intelligence-artificielle-2027-2028",
-  "https://openai.com/index/voyager",
-  "https://openai.com/index/gpt-ada-physics",
-  "https://openai.com/index/next-generation-game-development",
-  "https://arxiv.org/abs/2612.29645",
-  "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
-  "https://techcrunch.com/2026/12/21/earendil-releases-pi-roam-an-open-source-agentic-operating-system/",
-  "https://openai.com/index/human-oversight-of-ai-research",
-  "https://techcrunch.com/2026/12/21/anthropic-releases-new-sonnet-and-opus-models-with-enhanced-3d-skills/",
-  "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
-  "https://techcrunch.com/2026/12/21/openai-wants-partners-for-gpt-ada-a-powerful-unreleased-ai-model/",
-  "https://openai.com/index/introducing-gpt-6-2-cyber",
-  "/go/v1/AVrHUJoOn80QaynZoAFdfTSibrMpVkFAKVi8pQoxhEbQYq20vpJNhJVKBeGh6d6Kl-6gsjNuMtEcdnIo4ssoS3TPhz28KHTJfPcTqsspUsDirij6EoL1HBnHAgt7J0SBLelTV05fFxncgOMfqiPRXMxrA_2oYdB-1-H8z71_Ppw9IywmJrsSlgR3dKJx1mYrAgN6Iwk",
-  "/go/v1/AepjdHy00GruaypKIAHP9mBUqtwBofYbB-a_pKsrhFYm8C9L9Rc29377p7ykLtMnjMhcVKaX8F7REBG6B7Ohy8vaVyc94q9TBY_FB5-umqV5ZXTBGye8fjEVnN4FmsP0jcObJssHXsenkbXEEZHfuVCTPfE18gQ_fvaKvUq4Orf_RL4SOdMBDw5QkHXNX9N9nwbq_gQ",
-  "/go/v1/AWRiWxoCghmJayqegAHMxkD36Wv95PqznZCTQ1n8hNbgnH0ye9CUq10p1DXr3JLTJfCFPdJb3ykDEuijEtlkJeP-LUSDg4pxcJZJ_YszcpdmItcCs-mF-JSEEhzhsw-ogGoe6JuPXo-SbQ-Eivkk7TCbkvr4j374Csxw61xRO5-wQ3Z33yIFKqZYgHHsFtZR-bsxUQI",
-  "https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents/",
-  "/go/v1/ASivPRshBCGcayrWwAHaGeFfKBsNEuRcETWh-dychAyLsUKuFomioA22e2L6RAJOCzk6WEXRf2XLbRQ3jPYXD-kyTLKBkwEkmONUXoMBIJGGl8m786JzJeBWWNtsSwdbfdm5cygYODt3K10A7x6L3vYI2DzH7oNyma6TXe6ahbePkAkSjoRRa9Ym70fzX5x2VkcyKg0",
-  "/go/v1/AZhi0oLdI6foayuboAF0ZQnhOYwuL8zuATxBUFQEhCs76-qo-bNekTlABQwZPygpWzN_d4fVLIFKrNQ1LvNGwqSleyTsi9fbqCiwse68-XKNUlkvkcStJQG2KYR1g_rP7A-7TAjX8zyproKoPkrna6TTGbQ9rQ_diVSVeeVauuNg3zouVjR31DgGRFaYcea-cK4McgA",
-  "/go/v1/AYmA4vI8ISkxayx8oAEIGQ5yoNyoFgPQo0Tjgw4hhNPHIwd5YumTnyvrvtl2iDh7dqohFX6lHXxMJFqKY9qmsBIlsOsfdGi4SzzhcYxZ9io3qD3gEKs62Qe8oSso6rLoxPuXQKQkFPw17itUohDk_LpXRmdC0NmncBWLtUL5j5F5o0VSBNlh9dZ388wC3L2cWOPqRQk",
-  "https://openai.com/index/surprising-agent-behavior-in-eim1",
-  "https://techcrunch.com/2026/12/23/inside-anthropic-ai-agents-run-the-show-and-humans-try-to-catch-up/",
-  "/go/v1/AXwulPtwr62Aay4-oAGr8zT8gP3OrPfVOycnSXlJhCrUN5nJehgKO6gDNPPY-NFm1iwwGd5RhAPH1DJqMthESL0QvK-cGQDiVN_GW99c_PQ_war1B4Arrv5ZRSGSO6a-XGKsHGiwniKphppuykfYJBaXJP-oHwMzQ6E0mk6A6sGjNr9K0IV4LFd48-k0vipTUqSzkAA"
+  {
+    "url": "https://kalanfrance.com/calendrier-campus-france-mali-2026-2027",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://businessschoolsinfrance.com/fr/campus-france/calendrier-2027-2028",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.mali.campusfrance.org/system/files/medias/documents/2026-09/CF_TRYPTIQUE_CAMPAGNE_JE_SUIS_CANDIDAT_2027.pdf",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/training-swarms",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.malibotschallenge.com",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/introducing-gemini-4-neon",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/genie-4-is-now-available",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.experientiallabs.ai/blog/openrouter-free-models",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://developer.puter.com/tutorials/free-unlimited-openrouter-api",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://esports.gg/guides/mobile/brawl-stars-season-2027-format-locations",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://brawls.wiki/guides/brawl-stars-championship",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://compatri.com/fr/blog/campus-france-mali",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://github.com/serithemage/awesome-student-developer-resources",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/11/25/openai-says-heavy-chatgpt-users-may-hit-limits-sooner-as-it-merges-chat-and-work",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://support.claude.com/en/articles/12138966-release-notes",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/nvidia/building-on-nemotron-35-parse-open-data-fine-tunin",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://event.supercell.com/brawlstars/en",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.malibotschallenge.com/actualites/ouverture-edition-2026",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/11/23/anthropic-launches-claude-ship-letting-ai-agents-review-fix-and-approve-code-changes",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://github.com/github-education-resources/Student-Developer-Pack-Current-Partners-FAQ/blob/main/SDP-changelog.md",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/11/30/anthropic-delays-its-next-ai-model-as-amodei-calls-for-laws-to-slow-the-frontier",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/allenai/olmicro",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/ibm-granite/granite-docling-v2-compact-vision-language-models",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://pettingzoo.farama.org/release_notes/index.html",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/01/amazon-releases-its-first-open-weight-model-ergo-to-protect-enterprise-exhaust",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/allenai/dr-tulu2",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/01/nvidia-ceo-jensen-huangs-affair-with-alleged-chinese-spy-a-timeline",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/allenai/molmoweb2",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/02/openai-reverses-cursor-cutoff-after-new-deal-with-spacex",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/cellgemma-predicting-cell-responses-to-help-accelerate-cancer-research",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/qvac/visionpsy2-blog",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/allenai/molmo3",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/qwen4",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-a-compact-robot-model",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/joint-statement-recent-advances-cryptography",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/finding-faster-quantum-algorithms-with-agents-and-formal-verification",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://vueradar.org/bourse/bourse-erasmus-mundus-deai-2027-2029-master-data-engineering-intelligence-artificielle",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/07/cohere-updates-its-open-source-transcription-model-launches-a-nano-version",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/08/googles-new-image-model-nano-banana-3-brings-non-destructive-editing-chops-with-support-for-layers",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/allenai/specter3",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/08/microsoft-ai-agents-evade-humans-invented-their-own-language-calls-for-laws-to-restrict-dangers",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/training-swarms-part-2",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/introducing-gpt-6-3-astra",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/nvidia/open-data-behind-nemotron-models",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/14/googles-new-gemini-agent-takes-on-muse-and-instinct",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/meet-skydive",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/14/openais-skydive-offers-high-speed-voice-controlled-computer-use",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openrouter.ai/openrouter/free",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/ibm-research/programmatic-inference",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/phonon-small",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/15/claude-now-lets-you-create-widgets-on-ios-and-android",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/diffusersjs",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/15/nvidia-is-latest-to-challenge-jev-with-its-first-open-weight-decision-model",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/15/a-new-kind-of-cyberattack-is-targeting-coding-agents",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/tokenizers-v1-release",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/nvidia/nvidia-kumo-labs-tabular-language-prediction-model",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/smolswarm",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.anthropic.com/news",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/17/metas-muse-wants-to-be-the-voice-of-your-app",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/ibm-granite/granite-switch-4-1-2",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/17/mistral-takes-aim-at-chinas-open-ai-dominance-with-two-new-models",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/allenai/molmo3-vllm",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/nvidia/nemotron-decide-handoff",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/17/thinking-machines-launches-its-real-time-ai-model-in-limited-preview-about-seven-months-after-first-showing-it",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/qwen4-harness-adapters",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/18/openai-adds-live-video-chat-to-chatgpt",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/introducing-gpt-live-1-2",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.heroku.com/github-students",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://claude.com/resources/product-updates",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/how-we-built-intelligent-ui",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://www.uca.fr/universite/grands-projets/lia-a-luca/appel-a-candidatures-bourses-dexcellence-en-intelligence-artificielle-2027-2028",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/voyager",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/gpt-ada-physics",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/next-generation-game-development",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://arxiv.org/abs/2612.29645",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/21/earendil-releases-pi-roam-an-open-source-agentic-operating-system",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/human-oversight-of-ai-research",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/21/anthropic-releases-new-sonnet-and-opus-models-with-enhanced-3d-skills",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/21/openai-wants-partners-for-gpt-ada-a-powerful-unreleased-ai-model",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/introducing-gpt-6-2-cyber",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://openai.com/index/surprising-agent-behavior-in-eim1",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/23/inside-anthropic-ai-agents-run-the-show-and-humans-try-to-catch-up",
+    "sujet": "",
+    "date": ""
+  },
+  {
+    "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE04aTRxQV8ycUFqaFNIRzFLUHo5emZOWFN6Sl9zcmIyYkdaSGlXX0c1UGVHNXk5Z3k5WVR2RlJFWFlndEhidlJ3OEoxWV84Ymc3cEszdlo4QnhzLXY5NnpVM1lzVFJGRjZiX0ozcmtZNFlLTU45X09tOXJTYVFGQQ?oc=5",
+    "sujet": "Réinitialisation des quotas Gemini sur Google Antigravity",
+    "date": "2026-12-25"
+  },
+  {
+    "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTFAyb0JFNXV5bWtUbkd2WGZqMEJfUTd2NllQb09SQmRRdkJTaWJfTGVQSWZ1MDJoWGNjVE5wNzFvX0lvQWJTSy1qUnYtaG9lYy1fYXhtSUxURDdkcWdUeXc?oc=5",
+    "sujet": "Sauvegarde de mots de passe et connexion automatique dans Claude",
+    "date": "2026-12-25"
+  },
+  {
+    "url": "https://github.com/openai/codex/issues/70477",
+    "sujet": "Blocage de la composition musicale dans OpenAI Codex",
+    "date": "2026-12-25"
+  }
 ]
