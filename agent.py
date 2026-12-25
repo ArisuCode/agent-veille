@@ -96,10 +96,34 @@ FLUX_RSS: list[dict[str, Any]] = [
         "fenetre_heures": 24,
     },
     {
+        "categorie": "TechCrunch AI",
+        "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "limite": 5,
+        "fenetre_heures": 24,
+    },
+    {
         "categorie": "Hacker News IA (100+ pts)",
         "url": "https://hnrss.org/newest?q=AI+OR+LLM+OR+Gemini+OR+Claude+OR+OpenAI+OR+DeepSeek+OR+MCP+OR+Antigravity+OR+RL&points=100",
         "limite": 8,
         "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Google News - Gemini & Google AI",
+        "url": "https://news.google.com/rss/search?q=(Gemini+OR+%22AI+Studio%22+OR+%22Google+AI%22+OR+Antigravity)+when:1d&hl=en-US&gl=US&ceid=US:en",
+        "limite": 8,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Google News - LLMs & Agents",
+        "url": "https://news.google.com/rss/search?q=(Anthropic+Claude+OR+OpenAI+OR+DeepSeek+OR+%22coding+agent%22)+when:1d&hl=en-US&gl=US&ceid=US:en",
+        "limite": 8,
+        "fenetre_heures": 24,
+    },
+    {
+        "categorie": "Google News - Bourses & Campus France",
+        "url": "https://news.google.com/rss/search?q=(%22Campus+France%22+Mali+OR+%22bourse%22+%22Master%22+%22intelligence+artificielle%22+France+OR+MIAI)+when:7d&hl=fr&gl=FR&ceid=FR:fr",
+        "limite": 6,
+        "fenetre_heures": 168,
     },
     {
         "categorie": "Stable-Baselines3 Releases",
@@ -135,13 +159,16 @@ FLUX_RSS: list[dict[str, Any]] = [
     },
 ]
 
-RECHERCHES_DDGS_FALLBACK: list[str] = [
-    "Google Gemini Helium Neon AI Studio Antigravity IDE update",
-    "Anthropic Claude OpenAI DeepSeek Cline OpenCode MCP release",
-    "OpenRouter free model GitHub Student Developer Pack",
-    "Campus France Mali 2027 bourse Master IA France MIAI AUF Eiffel MaliBots",
-    "site:reddit.com/r/LocalLLaMA OR site:reddit.com/r/GeminiAI OR site:reddit.com/r/MachineLearning release",
-    "site:x.com GoogleAI OR AnthropicAI OR OpenAI OR DeepSeek release",
+RECHERCHES_DDGS: list[str] = [
+    '"Gemini API" OR "AI Studio" update',
+    '"Antigravity" Google IDE',
+    "Cline OR OpenCode OR MCP release",
+    "OpenRouter free model",
+    "GitHub Student Developer Pack",
+    "Stable-Baselines3 OR PettingZoo release",
+    "site:x.com Gemini OR Claude OR DeepSeek",
+    "site:reddit.com/r/LocalLLaMA release",
+    "site:reddit.com/r/GeminiAI quota OR update",
 ]
 
 
@@ -507,14 +534,14 @@ def lire_flux_rss(
     return resultats
 
 
-def rechercher_ddgs_fallback(urls_connues: set[str]) -> list[dict[str, str]]:
-    """Recherche web de secours (< 24h via timelimit='d') si Google Search Grounding est indisponible."""
+def rechercher_ddgs(urls_connues: set[str]) -> list[dict[str, str]]:
+    """Recherche web ciblée (< 24h via timelimit='d', max 5 résultats par requête)."""
     deja_vus = set(urls_connues)
     resultats: list[dict[str, str]] = []
 
     try:
         with DDGS(timeout=8) as ddgs:
-            for requete in RECHERCHES_DDGS_FALLBACK:
+            for requete in RECHERCHES_DDGS:
                 try:
                     bruts = ddgs.text(
                         requete,
@@ -523,10 +550,11 @@ def rechercher_ddgs_fallback(urls_connues: set[str]) -> list[dict[str, str]]:
                         backend="duckduckgo",
                     )
                 except Exception as exc:
-                    print(
-                        f"Avertissement : échec DDGS fallback ({requete}) : {exc}",
-                        file=sys.stderr,
-                    )
+                    if "no results found" not in str(exc).lower():
+                        print(
+                            f"Avertissement : échec DDGS ({requete}) : {exc}",
+                            file=sys.stderr,
+                        )
                     continue
 
                 for item in bruts or []:
@@ -544,7 +572,7 @@ def rechercher_ddgs_fallback(urls_connues: set[str]) -> list[dict[str, str]]:
                         }
                     )
     except Exception as exc:
-        print(f"Avertissement : échec initialisation DDGS fallback : {exc}", file=sys.stderr)
+        print(f"Avertissement : échec initialisation DDGS : {exc}", file=sys.stderr)
 
     return resultats
 
@@ -552,30 +580,25 @@ def rechercher_ddgs_fallback(urls_connues: set[str]) -> list[dict[str, str]]:
 def construire_prompt(
     profil: str,
     sujets_recents: list[dict[str, str]],
-    resultats_rss: list[dict[str, str]],
+    sources_collectees: list[dict[str, str]],
     utiliser_google_search: bool,
     maintenant: datetime,
 ) -> str:
     date_jour = maintenant.strftime("%Y-%m-%d")
     heure_utc = maintenant.strftime("%H:%M UTC")
     historique_json = json.dumps(sujets_recents, ensure_ascii=False, indent=2)
-    flux_json = json.dumps(resultats_rss, ensure_ascii=False, indent=2)
+    sources_json = json.dumps(sources_collectees, ensure_ascii=False, indent=2)
 
     if utiliser_google_search:
         consigne_collecte = (
-            "1. Tu disposes de l'outil Google Search en temps réel EN PLUS des flux RSS ci-dessous.\n"
-            "   Effectue des recherches ciblées UNIQUEMENT sur les dernières 24 heures (aujourd'hui ou hier) pour capter les signaux frais absents des RSS :\n"
-            "   - Écosystème Gemini & Google AI : Gemini Helium, Gemini 4 Neon/Carbon, Google AI Pro, AI Studio, Antigravity IDE, quotas/resets/offres étudiantes.\n"
-            "   - IA, LLMs & Agents de code : Anthropic Claude, OpenAI, DeepSeek, Hugging Face, Cline, OpenCode, T3 Code, MCP, modèles gratuits OpenRouter, GitHub Student Developer Pack.\n"
-            "   - RL & Recherche : PettingZoo, Stable-Baselines3, Gymnasium.\n"
-            "   - Opportunités académiques & tech Afrique : Campus France Mali 2027, bourses Master IA France 2027 (MIAI Cluster / UCA, AUF, Eiffel), MaliBots / IA au Mali.\n"
-            "   - Signaux temps réel : site:x.com, site:reddit.com/r/LocalLLaMA, site:reddit.com/r/MachineLearning, site:reddit.com/r/GeminiAI, site:reddit.com/r/Bard.\n"
-            "2. Combine les résultats vérifiés de tes recherches Google Search (< 24h uniquement) avec <flux_rss_recents>. N'invente JAMAIS d'URL ni d'événement."
+            "1. Tu disposes de l'outil Google Search en temps réel EN PLUS des sources collectées ci-dessous (RSS + Google News RSS + DDGS).\n"
+            "   Effectue des recherches ciblées UNIQUEMENT sur les dernières 24 heures (aujourd'hui ou hier) pour capter les signaux frais absents des sources locales.\n"
+            "2. Combine les résultats vérifiés de tes recherches Google Search (< 24h uniquement) avec <sources_collectees>. N'invente JAMAIS d'URL ni d'événement."
         )
     else:
         consigne_collecte = (
-            "1. Analyse UNIQUEMENT les éléments fournis dans <flux_rss_recents>. N'invente JAMAIS d'URL ni d'information absente de ces sources.\n"
-            "2. Ignore tout élément qui te semble ancien (> 24h, ou > 36h pour arXiv) ou sans annonce concrète."
+            "1. Analyse STRICTEMENT et UNIQUEMENT les résultats fournis dans <sources_collectees> (RSS officiels, Google News RSS et recherche DDGS < 24h).\n"
+            "2. Utilise EXCLUSIVEMENT les vraies URLs exactes présentes dans le champ `url` de <sources_collectees>. N'invente JAMAIS d'URL, de lien ni d'information absente de ces résultats."
         )
 
     return f"""Tu es un agent de veille autonome ultra-sélectif, fiable et sans bruit.
@@ -591,15 +614,15 @@ Voici les événements DÉJÀ envoyés au cours des {JOURS_MEMOIRE_SEMANTIQUE} d
 {historique_json}
 </historique_recent>
 
-Voici les articles récents collectés localement (déjà filtrés par fraîcheur) :
-<flux_rss_recents>
-{flux_json}
-</flux_rss_recents>
+Voici les résultats collectés aujourd'hui (flux RSS officiels, Google News RSS et DDGS, déjà filtrés par fraîcheur) :
+<sources_collectees>
+{sources_json}
+</sources_collectees>
 
 TA MISSION :
 {consigne_collecte}
 3. Filtre impitoyablement selon <profil> :
-   - Ne retiens QUE des annonces concrètes et fraîches (< 24h ; 36h max pour arXiv).
+   - Ne retiens QUE des annonces concrètes et fraîches (< 24h ; 36h max pour arXiv ; jusqu'à 7 jours uniquement pour Campus France Mali / bourses Master IA France).
    - Rejette totalement : gaming (Brawl Stars, Minecraft, etc.), anime/manga, Samsung/smartphones, rumeurs non vérifiées, tutoriels basiques, articles marketing généralistes, offres d'emploi senior (3+ ans d'expérience).
    - Rejette tout sujet déjà couvert dans <historique_recent>, même reformulé ou relayé par un autre média.
    - Pour arXiv (`cs.AI` / `cs.LG`), sois extrêmement sévère : ne garde un papier que s'il s'agit d'une avancée majeure en RL, Multi-Agent RL ou agents autonomes.
@@ -866,6 +889,8 @@ def valider_et_filtrer_items(
 
         if not url_norm:
             continue
+        if not grounding_sources and urls_locales and url_norm not in urls_locales:
+            continue
         if url_norm in urls_connues or url_norm in deja_ajoutes:
             continue
 
@@ -967,12 +992,17 @@ def envoyer_telegram(message: str, silencieux: bool = False) -> None:
 
 def parser_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Agent de veille autonome Telegram (RSS + Gemini Google Search Grounding)."
+        description="Agent de veille autonome Telegram (RSS + Google News RSS + DDGS + Gemini)."
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Exécute la collecte et l'analyse Gemini sans envoyer sur Telegram ni modifier historique.json.",
+    )
+    parser.add_argument(
+        "--grounding",
+        action="store_true",
+        help="Active Google Search Grounding (désactivé par défaut pour éviter les erreurs 429 sur le tier gratuit).",
     )
     return parser.parse_args(argv)
 
@@ -992,54 +1022,51 @@ def main(argv: list[str] | None = None) -> None:
     sujets_recents = extraire_sujets_recents(historique, maintenant=maintenant)
 
     resultats_rss = lire_flux_rss(urls_connues, maintenant)
-    print(f"Flux RSS collectés (frais & inédits) : {len(resultats_rss)} élément(s).")
-
-    client = (
-        genai.Client(vertexai=True, api_key=api_key)
-        if api_key.startswith("AQ.")
-        else genai.Client(api_key=api_key)
+    resultats_ddgs = rechercher_ddgs(urls_connues | {r["url"] for r in resultats_rss})
+    sources_locales = resultats_rss + resultats_ddgs
+    print(
+        f"Collecte hybride (frais & inédits) : {len(resultats_rss)} RSS/Google News + "
+        f"{len(resultats_ddgs)} DDGS = {len(sources_locales)} source(s)."
     )
-    sources_locales = list(resultats_rss)
+
+    client = genai.Client(api_key=api_key)
     grounding_sources: list[dict[str, str]] = []
     modele_utilise = ""
     grounding_actif = False
     items_valides: list[dict[str, str]] = []
-
-    prompt_grounding = construire_prompt(
-        profil=profil,
-        sujets_recents=sujets_recents,
-        resultats_rss=resultats_rss,
-        utiliser_google_search=True,
-        maintenant=maintenant,
-    )
-
     reponse_texte = ""
-    try:
-        reponse_texte, grounding_sources, modele_utilise = appeler_gemini(
-            client, prompt_grounding, utiliser_google_search=True
-        )
-        grounding_actif = True
-    except RuntimeError as exc:
-        print(
-            f"Avertissement : Google Search Grounding indisponible sur tous les modèles ({exc}). "
-            "Bascule sur recherche DDGS (timelimit='d') + analyse Gemini sans Grounding.",
-            file=sys.stderr,
-        )
-        resultats_ddgs = rechercher_ddgs_fallback(urls_connues | {r["url"] for r in resultats_rss})
-        print(f"Résultats DDGS fallback (< 24h) : {len(resultats_ddgs)} élément(s).")
-        sources_locales.extend(resultats_ddgs)
 
-        if sources_locales:
-            prompt_secours = construire_prompt(
-                profil=profil,
-                sujets_recents=sujets_recents,
-                resultats_rss=sources_locales,
-                utiliser_google_search=False,
-                maintenant=maintenant,
+    if args.grounding:
+        prompt_grounding = construire_prompt(
+            profil=profil,
+            sujets_recents=sujets_recents,
+            sources_collectees=sources_locales,
+            utiliser_google_search=True,
+            maintenant=maintenant,
+        )
+        try:
+            reponse_texte, grounding_sources, modele_utilise = appeler_gemini(
+                client, prompt_grounding, utiliser_google_search=True
             )
-            reponse_texte, _, modele_utilise = appeler_gemini(
-                client, prompt_secours, utiliser_google_search=False
+            grounding_actif = True
+        except RuntimeError as exc:
+            print(
+                f"Avertissement : Google Search Grounding indisponible ({exc}). "
+                "Bascule sur analyse Gemini sans Grounding.",
+                file=sys.stderr,
             )
+
+    if not reponse_texte and sources_locales:
+        prompt_standard = construire_prompt(
+            profil=profil,
+            sujets_recents=sujets_recents,
+            sources_collectees=sources_locales,
+            utiliser_google_search=False,
+            maintenant=maintenant,
+        )
+        reponse_texte, _, modele_utilise = appeler_gemini(
+            client, prompt_standard, utiliser_google_search=False
+        )
 
     if reponse_texte:
         resultat = extraire_json(reponse_texte)
@@ -1070,7 +1097,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.dry_run:
         print("\n================ [DRY-RUN] ================")
         print(f"Modèle utilisé         : {modele_utilise or 'Aucun (aucune source fraîche)'}")
-        print(f"Google Search Grounding: {'Actif' if grounding_actif else 'Fallback sans Grounding'}")
+        print(f"Google Search Grounding: {'Actif' if grounding_actif else 'Désactivé'}")
         print(f"Grounding chunks résolus: {len(grounding_sources)}")
         print(f"disable_notification   : {silencieux}")
         print(f"Items retenus          : {len(items_valides)}")
