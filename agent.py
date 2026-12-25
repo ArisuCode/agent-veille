@@ -126,6 +126,24 @@ FLUX_RSS: list[dict[str, Any]] = [
         "fenetre_heures": 168,
     },
     {
+        "categorie": "Google News - Concours & Hackathons Mali",
+        "url": "https://news.google.com/rss/search?q=(hackathon+OR+concours+innovation+OR+%22Orange+Digital+Center%22+OR+POESAM+OR+DoniLab+OR+%22Impact+Hub%22)+Mali+when:7d&hl=fr&gl=FR&ceid=FR:fr",
+        "limite": 5,
+        "fenetre_heures": 168,
+    },
+    {
+        "categorie": "Google News - Stages & Jobs IT Bamako",
+        "url": "https://news.google.com/rss/search?q=(stage+OR+recrutement)+(informatique+OR+d%C3%A9veloppeur+OR+data+OR+%22intelligence+artificielle%22)+Bamako+when:7d&hl=fr&gl=FR&ceid=FR:fr",
+        "limite": 5,
+        "fenetre_heures": 168,
+    },
+    {
+        "categorie": "Google News - Challenges IA Afrique",
+        "url": "https://news.google.com/rss/search?q=(%22Huawei+ICT+Competition%22+OR+%22IndabaX%22+OR+%22Zindi%22+OR+%22hackathon+IA%22+Afrique)+when:7d&hl=fr&gl=FR&ceid=FR:fr",
+        "limite": 5,
+        "fenetre_heures": 168,
+    },
+    {
         "categorie": "Stable-Baselines3 Releases",
         "url": "https://github.com/DLR-RM/stable-baselines3/releases.atom",
         "limite": 3,
@@ -170,6 +188,21 @@ RECHERCHES_DDGS: list[str] = [
     "site:reddit.com/r/LocalLLaMA release",
     "site:reddit.com/r/GeminiAI quota OR update",
 ]
+
+RECHERCHES_DDGS_OPPORTUNITES: list[str] = [
+    "hackathon Mali OR Bamako",
+    "concours innovation numérique Mali",
+    '"Orange Digital Center" Mali concours',
+    'DoniLab OR "Impact Hub Bamako" appel',
+    "stage informatique OR IA Bamako",
+    "stage développeur OR data Bamako",
+    "site:emploimali.com informatique OR développeur OR data",
+    "site:ml.linkedin.com/jobs développeur OR data OR IA",
+    "Zindi AI competition prize",
+]
+
+AXE_CONCOURS = "CONCOURS & HACKATHONS"
+AXE_STAGES_JOBS = "STAGES & JOBS BAMAKO"
 
 
 def normaliser_url(url: str) -> str:
@@ -535,42 +568,48 @@ def lire_flux_rss(
 
 
 def rechercher_ddgs(urls_connues: set[str]) -> list[dict[str, str]]:
-    """Recherche web ciblée (< 24h via timelimit='d', max 5 résultats par requête)."""
+    """Recherche web ciblée avec double fenêtre : < 24h (timelimit='d') Tech/IA et 7j (timelimit='w') Opportunités."""
     deja_vus = set(urls_connues)
     resultats: list[dict[str, str]] = []
 
+    groupes_requetes: list[tuple[str, str, list[str]]] = [
+        ("d", "DDGS (24h)", RECHERCHES_DDGS),
+        ("w", "DDGS Opportunités (7j)", RECHERCHES_DDGS_OPPORTUNITES),
+    ]
+
     try:
         with DDGS(timeout=8) as ddgs:
-            for requete in RECHERCHES_DDGS:
-                try:
-                    bruts = ddgs.text(
-                        requete,
-                        max_results=5,
-                        timelimit="d",
-                        backend="duckduckgo",
-                    )
-                except Exception as exc:
-                    if "no results found" not in str(exc).lower():
-                        print(
-                            f"Avertissement : échec DDGS ({requete}) : {exc}",
-                            file=sys.stderr,
+            for timelimit, prefixe, requetes in groupes_requetes:
+                for requete in requetes:
+                    try:
+                        bruts = ddgs.text(
+                            requete,
+                            max_results=5,
+                            timelimit=timelimit,
+                            backend="duckduckgo",
                         )
-                    continue
-
-                for item in bruts or []:
-                    url_norm = normaliser_url(str(item.get("href", "")))
-                    if not url_norm or url_norm in deja_vus:
+                    except Exception as exc:
+                        if "no results found" not in str(exc).lower():
+                            print(
+                                f"Avertissement : échec {prefixe} ({requete}) : {exc}",
+                                file=sys.stderr,
+                            )
                         continue
-                    deja_vus.add(url_norm)
-                    resultats.append(
-                        {
-                            "categorie": f"DDGS (24h) - {requete}",
-                            "titre": nettoyer_texte(str(item.get("title", "")), limite=200),
-                            "url": url_norm,
-                            "extrait": nettoyer_texte(str(item.get("body", "")), limite=360),
-                            "publie_le": "",
-                        }
-                    )
+
+                    for item in bruts or []:
+                        url_norm = normaliser_url(str(item.get("href", "")))
+                        if not url_norm or url_norm in deja_vus:
+                            continue
+                        deja_vus.add(url_norm)
+                        resultats.append(
+                            {
+                                "categorie": f"{prefixe} - {requete}",
+                                "titre": nettoyer_texte(str(item.get("title", "")), limite=200),
+                                "url": url_norm,
+                                "extrait": nettoyer_texte(str(item.get("body", "")), limite=360),
+                                "publie_le": "",
+                            }
+                        )
     except Exception as exc:
         print(f"Avertissement : échec initialisation DDGS : {exc}", file=sys.stderr)
 
@@ -597,7 +636,7 @@ def construire_prompt(
         )
     else:
         consigne_collecte = (
-            "1. Analyse STRICTEMENT et UNIQUEMENT les résultats fournis dans <sources_collectees> (RSS officiels, Google News RSS et recherche DDGS < 24h).\n"
+            "1. Analyse STRICTEMENT et UNIQUEMENT les résultats fournis dans <sources_collectees> (RSS officiels, Google News RSS et recherche DDGS).\n"
             "2. Utilise EXCLUSIVEMENT les vraies URLs exactes présentes dans le champ `url` de <sources_collectees>. N'invente JAMAIS d'URL, de lien ni d'information absente de ces résultats."
         )
 
@@ -622,12 +661,13 @@ Voici les résultats collectés aujourd'hui (flux RSS officiels, Google News RSS
 TA MISSION :
 {consigne_collecte}
 3. Filtre impitoyablement selon <profil> :
-   - Ne retiens QUE des annonces concrètes et fraîches (< 24h ; 36h max pour arXiv ; jusqu'à 7 jours uniquement pour Campus France Mali / bourses Master IA France).
-   - Rejette totalement : gaming (Brawl Stars, Minecraft, etc.), anime/manga, Samsung/smartphones, rumeurs non vérifiées, tutoriels basiques, articles marketing généralistes, offres d'emploi senior (3+ ans d'expérience).
+   - Double fenêtre de fraîcheur : actualités IA/Tech strictement < 24h (36h max pour arXiv) ; Opportunités (Concours/Hackathons, Stages/Jobs Bamako, Bourses & Campus France) jusqu'à 7 jours.
+   - PRIORITÉ ABSOLUE aux deux axes `{AXE_CONCOURS}` et `{AXE_STAGES_JOBS}` : vérifie systématiquement qu'aucune date limite n'est déjà dépassée par rapport au {date_jour}.
+   - Rejette impitoyablement : tout poste hors IT/Tech (comptabilité, marketing, commercial, RH, logistique, etc.), tout poste senior (3+ ans d'expérience), toute offre/concours expiré, gaming (Brawl Stars, Minecraft, etc.), anime/manga, Samsung/smartphones, rumeurs non vérifiées, tutoriels basiques et articles marketing généralistes.
    - Rejette tout sujet déjà couvert dans <historique_recent>, même reformulé ou relayé par un autre média.
    - Pour arXiv (`cs.AI` / `cs.LG`), sois extrêmement sévère : ne garde un papier que s'il s'agit d'une avancée majeure en RL, Multi-Agent RL ou agents autonomes.
 4. S'il n'y a aucune nouveauté concrète et pertinente, retourne `"envoyer": false` et `"items": []`.
-5. Maximum 8 items (les plus impactants, classés par priorité selon <profil>).
+5. Maximum 8 items (en plaçant d'abord `{AXE_CONCOURS}` puis `{AXE_STAGES_JOBS}`, puis les actus IA/Tech les plus impactantes).
 
 FORMAT DE SORTIE OBLIGATOIRE :
 Réponds UNIQUEMENT avec un objet JSON valide (aucun texte autour) respectant exactement ce schéma :
@@ -636,9 +676,23 @@ Réponds UNIQUEMENT avec un objet JSON valide (aucun texte autour) respectant ex
   "envoyer": true,
   "items": [
     {{
+      "axe": "{AXE_CONCOURS}",
+      "titre": "Hackathon IA & Innovation Bamako 2027",
+      "resume": "Challenge ouvert aux étudiants en informatique et IA au Mali pour prototyper des solutions locales.",
+      "organisateur": "Orange Digital Center Mali",
+      "type_ou_dotation": "Dotation 2 000 000 FCFA + incubation",
+      "date_limite": "15 janvier 2027",
+      "sujet": "Hackathon IA Orange Digital Center Mali 2027",
+      "url": "https://exemple.com/hackathon-mali",
+      "source": "ODC Mali"
+    }},
+    {{
       "axe": "Écosystème Gemini & Google AI",
       "titre": "Sortie de Gemini 4 Helium dans AI Studio",
       "resume": "Nouveau modèle rapide avec niveau de thinking minimal et quotas mis à jour pour les développeurs.",
+      "organisateur": "",
+      "type_ou_dotation": "",
+      "date_limite": "",
       "sujet": "Sortie de Gemini 4 Helium dans Google AI Studio",
       "url": "https://exemple.com/annonce-gemini-helium",
       "source": "Google AI Blog"
@@ -648,10 +702,11 @@ Réponds UNIQUEMENT avec un objet JSON valide (aucun texte autour) respectant ex
 ```
 
 RÈGLES STRICTES SUR LES CHAMPS JSON :
+- `axe` : utilise EXACTEMENT `"{AXE_CONCOURS}"` pour tout concours/hackathon/challenge, EXACTEMENT `"{AXE_STAGES_JOBS}"` pour tout stage ou emploi junior IT à Bamako (ou remote accessible depuis le Mali), et l'un des autres axes du profil pour les actus IA/Tech/Académiques.
+- Pour les axes `"{AXE_CONCOURS}"` et `"{AXE_STAGES_JOBS}"`, renseigne OBLIGATOIREMENT `organisateur` (organisateur/entreprise), `type_ou_dotation` (dotation ou type de poste si mentionné, sinon `""`) et `date_limite` (date limite de candidature si mentionnée, sinon `"Non précisée"`).
 - `url` : une vraie URL propre commençant par `https://` ou `http://`, sans syntaxe Markdown (`[texte](url)` interdit).
 - `sujet` : résumé court et factuel (12 mots max) de l'événement, utilisé comme mémoire anti-doublon pendant 7 jours.
-- `titre` et `resume` : texte brut propre (pas de Markdown `**` ni de balises HTML).
-- `axe` : l'un des 5 axes du profil.
+- `titre`, `resume`, `organisateur`, `type_ou_dotation`, `date_limite` : texte brut propre (pas de Markdown `**` ni de balises HTML).
 """
 
 
@@ -799,6 +854,9 @@ def extraire_json(texte: str) -> dict[str, Any]:
                 "axe": str(it.get("axe", "Veille IA")).strip() or "Veille IA",
                 "titre": str(it.get("titre", "")).strip(),
                 "resume": str(it.get("resume", "")).strip(),
+                "organisateur": str(it.get("organisateur", "")).strip(),
+                "type_ou_dotation": str(it.get("type_ou_dotation", "")).strip(),
+                "date_limite": str(it.get("date_limite", "")).strip(),
                 "sujet": str(it.get("sujet", "")).strip(),
                 "url": str(it.get("url", "")).strip(),
                 "source": str(it.get("source", "")).strip(),
@@ -903,6 +961,9 @@ def valider_et_filtrer_items(
                 "axe": item.get("axe", "Veille IA").strip() or "Veille IA",
                 "titre": titre,
                 "resume": resume,
+                "organisateur": item.get("organisateur", "").strip(),
+                "type_ou_dotation": item.get("type_ou_dotation", "").strip(),
+                "date_limite": item.get("date_limite", "").strip(),
                 "sujet": sujet[:180],
                 "url": url_norm,
                 "source": item.get("source", "").strip() or domaine or "Source",
@@ -912,24 +973,66 @@ def valider_et_filtrer_items(
     return valides
 
 
+def _normaliser_axe_prioritaire(axe: str) -> str:
+    propre = (axe or "").strip()
+    min_axe = propre.lower()
+    if any(k in min_axe for k in ("concours", "hackathon", "challenge")):
+        return AXE_CONCOURS
+    if any(k in min_axe for k in ("stage", "emploi", "job")) and "campus" not in min_axe:
+        return AXE_STAGES_JOBS
+    return propre or "Veille IA"
+
+
 def formater_message_telegram(items: list[dict[str, str]]) -> str:
-    """Construit un HTML Telegram strictement valide, groupé par axe."""
+    """Construit un HTML Telegram strictement valide, avec Concours & Stages/Jobs Bamako en tête."""
     groupes: dict[str, list[dict[str, str]]] = {}
     for item in items:
-        groupes.setdefault(item["axe"], []).append(item)
+        axe_canon = _normaliser_axe_prioritaire(item["axe"])
+        groupes.setdefault(axe_canon, []).append(item)
+
+    axes_ordonnes: list[str] = []
+    for axe_prio in (AXE_CONCOURS, AXE_STAGES_JOBS):
+        if axe_prio in groupes:
+            axes_ordonnes.append(axe_prio)
+    for axe in groupes:
+        if axe not in axes_ordonnes:
+            axes_ordonnes.append(axe)
 
     lignes: list[str] = ["<b>📡 Veille IA &amp; Opportunités</b>"]
-    for axe, liste in groupes.items():
-        lignes.append(f"\n<b>▸ {html.escape(axe)}</b>")
-        for it in liste:
+    for axe in axes_ordonnes:
+        if axe == AXE_CONCOURS:
+            lignes.append("\n🏆 <b>CONCOURS &amp; HACKATHONS</b>")
+        elif axe == AXE_STAGES_JOBS:
+            lignes.append("\n💼 <b>STAGES &amp; JOBS BAMAKO</b>")
+        else:
+            lignes.append(f"\n<b>▸ {html.escape(axe)}</b>")
+
+        est_opportunite = axe in (AXE_CONCOURS, AXE_STAGES_JOBS)
+        for it in groupes[axe]:
             titre_esc = html.escape(it["titre"])
             resume_esc = html.escape(it["resume"])
             source_esc = html.escape(it["source"])
             url_esc = html.escape(it["url"], quote=True)
-            lignes.append(
-                f'• <b>{titre_esc}</b> — {resume_esc} '
-                f'(<a href="{url_esc}">{source_esc}</a>)'
-            )
+
+            if est_opportunite:
+                details: list[str] = []
+                if it.get("organisateur"):
+                    details.append(f"Organisateur : {html.escape(it['organisateur'])}")
+                if it.get("type_ou_dotation"):
+                    libelle = "Dotation" if axe == AXE_CONCOURS else "Poste"
+                    details.append(f"{libelle} : {html.escape(it['type_ou_dotation'])}")
+                date_lim = it.get("date_limite") or "Non précisée"
+                details.append(f"<b>Date limite : {html.escape(date_lim)}</b>")
+                bloc_details = " | ".join(details)
+                lignes.append(
+                    f'• <b>{titre_esc}</b> — {resume_esc}\n'
+                    f'  {bloc_details} (<a href="{url_esc}">{source_esc}</a>)'
+                )
+            else:
+                lignes.append(
+                    f'• <b>{titre_esc}</b> — {resume_esc} '
+                    f'(<a href="{url_esc}">{source_esc}</a>)'
+                )
 
     return "\n".join(lignes)
 
