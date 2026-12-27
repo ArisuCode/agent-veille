@@ -528,5 +528,25 @@
     "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxNNGEzTEVXQTcxTk5fMXQtOUh2cEQ4SWJrSDAtN3RZeDdvdkQzQUdOb1hFVUJpQVRMalgzcm9US1VuMjBPS2Z5d1Z5bUpEdl9ScFF6bUlKb1hGckp6NWc1TFV1MkFpakI0dl9SUjNfckYyS01jWU50Q0dRYWZKZllfRVJHOWs?oc=5",
     "sujet": "Réinitialisation et économies d'usage temporaires sur Claude",
     "date": "2026-12-27"
+  },
+  {
+    "url": "https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini",
+    "sujet": "Garde-fous de cryptanalyse ajoutés par Google DeepMind à Gemini",
+    "date": "2026-12-27"
+  },
+  {
+    "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxObHY0bVctSWlDM3V1ZG5qR2dTUUF3SUlhOUZTbkxhSE5VRVJHR2I4eTFSaVl0d2xfT3FqSzFhSlZTMXNyMnNKZkFTSHBsRHRNZ1JHREVqWGZOaXNqcDdEbTN5WS1na3RlVmgyRUlQMmF2azM5V1BZV3cybmRjamcxd1VzMlNMZXR0NnRSY0cyT09GQkE?oc=5",
+    "sujet": "Anthropic confirme des problèmes techniques sur Claude Code",
+    "date": "2026-12-27"
+  },
+  {
+    "url": "https://news.google.com/rss/articles/CBMixgFBVV95cUxONDgxQW9XbUk4ZUNuR1BQY1NuRzR2cDl3b1lGMmdVUFR3RFNqOXdGdjFrcEJZSFBHdU5HQU04Zm5IS1c0RjNNOEdpVFY2S2FNVHp5RFlLLUc4OU8zY1NRM0VDVHlSOTVha2dRYW9VQUN1VlZfTHRqaWM3QjRweVFsazVRNXM5d2FHRjhjMW9BNmlZQ0hDNkhSNUFzQk1nZ2tNdjMtVFBJRTFLbWNWWDZJdUp1T0ZfUUQ3emRoaWhBS1NkQ2lpNVHSAcYBQVVfeXFMTTVCYXJBV3loTWpRQmY0VXhHMmVmUXhMVGNkVGdQMElNZU15Z3JEcURWRHZCTVhRdTQwajRDR2Q5WS1qVXVaUHk2ZjZqTjRhTUk5TkpQaUFGTUVmUDlBaEx3UFZPejUtOUtURVlaVm92MzJxeGtmRElQR0NVc3g3ZTlrUmFRNWx2cld5RE92M244akdtckxNYzNXMnd2a19uMWpqZkRvaHNJc3dtTlFMaWNOQ1I3akYxMjVkMmNWSTRwVnZ1aFFR?oc=5",
+    "sujet": "Ant Group AI bloque l'accès de Anthropic à ses modèles",
+    "date": "2026-12-27"
+  },
+  {
+    "url": "https://techcrunch.com/2026/12/26/study-finds-ai-chatbots-abandon-safe-medical-advice-when-users-push-back",
+    "sujet": "Étude sur la fragilité des conseils médicaux des chatbots IA",
+    "date": "2026-12-27"
   }
 ]
