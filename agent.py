@@ -1070,6 +1070,17 @@ def envoyer_telegram(message: str, silencieux: bool = False) -> None:
         )
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+    def _poster(charge: dict[str, Any]) -> requests.Response:
+        try:
+            return requests.post(url, json=charge, timeout=30)
+        except requests.RequestException as exc:
+            code_statut = getattr(getattr(exc, "response", None), "status_code", None)
+            detail = f"HTTP {code_statut}" if code_statut is not None else type(exc).__name__
+            raise RuntimeError(
+                f"Erreur réseau/HTTP lors de l'envoi Telegram ({detail})."
+            ) from None
+
     for morceau in decouper_message(message):
         payload: dict[str, Any] = {
             "chat_id": chat_id,
@@ -1078,18 +1089,18 @@ def envoyer_telegram(message: str, silencieux: bool = False) -> None:
             "disable_web_page_preview": True,
             "disable_notification": silencieux,
         }
-        resp = requests.post(url, json=payload, timeout=30)
+        resp = _poster(payload)
         if resp.status_code == 400 and "can't parse entities" in resp.text.lower():
             print(
                 "Avertissement : HTML Telegram invalide, nouvel envoi en texte brut.",
                 file=sys.stderr,
             )
             payload.pop("parse_mode", None)
-            resp = requests.post(url, json=payload, timeout=30)
+            resp = _poster(payload)
 
         if not resp.ok:
             raise RuntimeError(
-                f"Erreur API Telegram ({resp.status_code}) : {resp.text}"
+                f"Erreur API Telegram (HTTP {resp.status_code})."
             )
 
 

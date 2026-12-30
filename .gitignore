@@ -5,6 +5,9 @@
 # Scripts de test locaux
 test_veille.py
 
+# Configuration IDE locale
+.vscode/
+
 # Python
 __pycache__/
 *.py[cod]
